@@ -1,0 +1,2106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Коморка — Прототип</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #111; font-family: system-ui, -apple-system, sans-serif; }
+    #game-container { position: relative; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #ui { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+
+    #crosshair {
+      position: absolute; top: 50%; left: 50%; width: 18px; height: 18px;
+      transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.7);
+      border-radius: 50%; box-shadow: 0 0 4px rgba(0,0,0,0.5);
+    }
+    #crosshair::after {
+      content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px;
+      background: rgba(255,255,255,0.9); border-radius: 50%; transform: translate(-50%, -50%);
+    }
+    #crosshair.place-mode { border-color: #6cf; }
+    #crosshair.place-valid { border-color: #6f6; }
+    #crosshair.place-invalid { border-color: #f66; }
+
+    #interact-hint {
+      position: absolute; top: 40%; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.7); color: #fff; padding: 8px 16px; border-radius: 12px;
+      font-size: 14px; opacity: 0; transition: opacity 0.2s; pointer-events: none; white-space: nowrap;
+      text-align: center; max-width: 90%;
+    }
+    #interact-hint.visible { opacity: 1; }
+
+    #joystick-zone { position: absolute; left: 0; bottom: 0; width: 42%; height: 38%; pointer-events: auto; }
+    #joystick-base {
+      position: absolute; width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.25);
+      left: 24px; bottom: 36px;
+    }
+    #joystick-stick {
+      position: absolute; width: 56px; height: 56px; border-radius: 50%;
+      background: rgba(255,255,255,0.55); border: 2px solid rgba(255,255,255,0.8);
+      left: 50%; top: 50%; transform: translate(-50%, -50%);
+    }
+
+    #buttons {
+      position: absolute; right: 16px; bottom: 40px;
+      display: flex; flex-direction: column; gap: 12px; pointer-events: auto;
+    }
+    .action-btn {
+      width: 64px; height: 64px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.45); background: rgba(40,40,40,0.75);
+      color: white; font-size: 20px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4); transition: transform 0.08s, background 0.1s;
+    }
+    .action-btn:active, .action-btn.active {
+      transform: scale(0.92); background: rgba(80,140,255,0.8); border-color: rgba(120,180,255,0.9);
+    }
+    .action-btn.interact { background: rgba(40,90,50,0.8); }
+    .action-btn.interact.active { background: rgba(60,180,90,0.85); }
+    .action-btn.place { background: rgba(60,50,120,0.8); font-size: 18px; }
+    .action-btn.place.active { background: rgba(100,80,220,0.9); }
+
+    #top-bar {
+      position: absolute; top: 0; left: 0; right: 0; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+    }
+    #fps { background: rgba(0,0,0,0.5); color: #8f8; font-size: 12px; padding: 4px 8px; border-radius: 6px; font-family: monospace; }
+    #info { background: rgba(0,0,0,0.5); color: #eee; font-size: 13px; padding: 6px 12px; border-radius: 8px; text-align: right; }
+
+    #place-panel {
+      position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.78); color: #fff; padding: 12px 16px; border-radius: 14px;
+      font-size: 13px; text-align: center; display: none; pointer-events: auto; max-width: 94%;
+      z-index: 20;
+    }
+    #place-panel.visible { display: block; }
+    #place-panel .rot-row {
+      display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px;
+    }
+    .rot-btn {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.5); background: rgba(50,50,80,0.85);
+      color: #fff; font-size: 22px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+      pointer-events: auto;
+    }
+    .rot-btn:active { transform: scale(0.9); background: rgba(90,90,180,0.95); }
+
+    #start-hint {
+      position: absolute; bottom: 28%; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.7); color: #fff; padding: 12px 20px; border-radius: 14px;
+      font-size: 14px; text-align: center; line-height: 1.45; max-width: 90%;
+      pointer-events: none; transition: opacity 0.6s;
+    }
+    #start-hint.hidden { opacity: 0; }
+
+    #rotate-hint {
+      display: none; position: absolute; inset: 0; background: #111; color: white; z-index: 100;
+      flex-direction: column; align-items: center; justify-content: center; font-size: 18px;
+      text-align: center; padding: 20px; gap: 16px;
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      #rotate-hint { display: flex; }
+    }
+
+    /* ===== Компьютер UI ===== */
+    #pc-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 50;
+      pointer-events: auto;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    #pc-overlay.open { display: flex; }
+
+    #pc-window {
+      width: min(420px, 100%);
+      max-height: 92vh;
+      background: #1a1e28;
+      border: 2px solid #3a4560;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+      font-size: 14px;
+      color: #e8ecf4;
+    }
+    #pc-titlebar {
+      background: #252b3a;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #3a4560;
+    }
+    #pc-titlebar .money {
+      color: #7dffa0;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    #pc-close {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      border: none;
+      background: #c44;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      pointer-events: auto;
+    }
+    #pc-tabs {
+      display: flex;
+      background: #222836;
+      border-bottom: 1px solid #3a4560;
+    }
+    .pc-tab {
+      flex: 1;
+      padding: 10px 4px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #9aa3b5;
+      border: none;
+      background: transparent;
+      pointer-events: auto;
+      border-bottom: 2px solid transparent;
+    }
+    .pc-tab.active {
+      color: #fff;
+      border-bottom-color: #5b8cff;
+      background: #2a3142;
+    }
+    #pc-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      min-height: 200px;
+      max-height: 55vh;
+    }
+    .pc-section-title {
+      font-size: 13px;
+      color: #8af;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+    .product-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #252b3a;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      border: 1px solid #333a4d;
+    }
+    .product-icon {
+      width: 40px; height: 40px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .product-info { flex: 1; min-width: 0; }
+    .product-name { font-weight: 600; font-size: 13px; }
+    .product-meta { font-size: 11px; color: #9aa3b5; margin-top: 2px; }
+    .product-price { color: #7dffa0; font-weight: 700; font-size: 14px; white-space: nowrap; }
+    .product-buy {
+      background: #3a6;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: auto;
+      white-space: nowrap;
+    }
+    .product-buy:disabled {
+      background: #444;
+      color: #888;
+    }
+    .pc-placeholder {
+      text-align: center;
+      color: #7a8499;
+      padding: 40px 16px;
+      line-height: 1.5;
+    }
+    #pc-toast {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.8);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+      z-index: 60;
+    }
+    #pc-toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="ui">
+      <div id="crosshair"></div>
+      <div id="interact-hint"></div>
+      <div id="place-panel">
+        <span id="place-mode-title">Наведи на мебель и нажми E</span><br>
+        <span id="place-item-name">—</span>
+        <div class="rot-row" id="rot-controls" style="display:none">
+          <div class="rot-btn" id="btn-rot-left">↺</div>
+          <div style="font-size:12px;opacity:0.85">22.5°</div>
+          <div class="rot-btn" id="btn-rot-right">↻</div>
+        </div>
+        <div style="margin-top:8px;font-size:12px;opacity:0.9" id="place-hint-text">P — отмена</div>
+      </div>
+
+      <!-- Интерфейс компьютера -->
+      <div id="pc-overlay">
+        <div id="pc-window">
+          <div id="pc-titlebar">
+            <div>
+              <div style="font-weight:700;font-size:15px">Компьютер магазина</div>
+              <div class="money" id="pc-money">$500</div>
+            </div>
+            <button id="pc-close" type="button">✕</button>
+          </div>
+          <div id="pc-tabs">
+            <button class="pc-tab active" data-tab="order" type="button">ЗАКАЗ</button>
+            <button class="pc-tab" data-tab="mgmt" type="button">МЕНЕДЖМЕНТ</button>
+            <button class="pc-tab" data-tab="bank" type="button">БАНК</button>
+            <button class="pc-tab" data-tab="furniture" type="button">МЕБЕЛЬ</button>
+          </div>
+          <div id="pc-content"></div>
+        </div>
+      </div>
+      <div id="pc-toast"></div>
+
+      <div id="top-bar">
+        <div id="fps">60 FPS</div>
+        <div id="info">Коморка • Low-poly</div>
+      </div>
+
+      <div id="start-hint">
+        Джойстик — ходьба<br>
+        Свайп справа — осмотр<br>
+        R — бег · E — действие · P — мебель
+      </div>
+
+      <div id="joystick-zone">
+        <div id="joystick-base"><div id="joystick-stick"></div></div>
+      </div>
+
+      <div id="buttons">
+        <div class="action-btn place" id="btn-place">P</div>
+        <div class="action-btn" id="btn-run">R</div>
+        <div class="action-btn interact" id="btn-interact">E</div>
+      </div>
+    </div>
+
+    <div id="rotate-hint">
+      <div style="font-size:48px">📱</div>
+      <div>Поверни телефон<br>в вертикальное положение</div>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // ==================== НАСТРОЙКИ ====================
+    const ROOM = { w: 6, d: 6, h: 2.8 };
+    const WALL_T = 0.18;
+    const PLAYER = { height: 1.65, radius: 0.28, speed: 2.8, runMul: 1.85, lookSpeed: 0.0024 };
+    const halfW = ROOM.w / 2, halfD = ROOM.d / 2;
+    const doorW = 1.5, doorH = 2.15;
+
+    // ==================== ТЕКСТУРЫ ====================
+    function makeNoiseTex(base, size = 256, strength = 26) {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, size, size);
+      const img = ctx.getImageData(0, 0, size, size);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = (Math.random() - 0.5) * strength;
+        d[i] = Math.max(0, Math.min(255, d[i] + n));
+        d[i+1] = Math.max(0, Math.min(255, d[i+1] + n));
+        d[i+2] = Math.max(0, Math.min(255, d[i+2] + n));
+      }
+      ctx.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.magFilter = THREE.NearestFilter;
+      return t;
+    }
+
+    function makeFloorTex() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#4a463f';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 256; i += 64) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(4, 4);
+      t.magFilter = THREE.NearestFilter;
+      return t;
+    }
+
+    function makePanelTex(base) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+      ctx.lineWidth = 2;
+      for (let y = 0; y <= 128; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(128, y); ctx.stroke(); }
+      for (let x = 0; x <= 128; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 128); ctx.stroke(); }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(2, 3);
+      t.magFilter = THREE.NearestFilter;
+      return t;
+    }
+
+    const texWallIn  = makeNoiseTex('#8a857c'); texWallIn.repeat.set(2, 1.2);
+    const texWallOut = makeNoiseTex('#7a756c'); texWallOut.repeat.set(2, 1.2);
+    const texFloor   = makeFloorTex();
+    const texCeil    = makeNoiseTex('#c8c4b8', 128); texCeil.repeat.set(3, 3);
+    const texB1 = makePanelTex('#9a8f7e');
+    const texB2 = makePanelTex('#7a8a7a');
+    const texB3 = makePanelTex('#8a7a72');
+
+    // ==================== СЦЕНА ====================
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87a0b8);
+    scene.fog = new THREE.Fog(0x87a0b8, 18, 55);
+
+    const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.08, 80);
+    camera.position.set(0, PLAYER.height, 1.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    scene.add(new THREE.AmbientLight(0xb0b8c8, 0.7));
+    const sun = new THREE.DirectionalLight(0xfff4e0, 1.05);
+    sun.position.set(8, 14, 6);
+    scene.add(sun);
+    scene.add(new THREE.DirectionalLight(0xaaccff, 0.35).translateX(-6).translateY(5).translateZ(-4));
+    const roomLight = new THREE.PointLight(0xffe8c0, 0.7, 11);
+    roomLight.position.set(0, 2.4, 0);
+    scene.add(roomLight);
+
+    // ==================== МАТЕРИАЛЫ ====================
+    const matFloor = new THREE.MeshLambertMaterial({ map: texFloor });
+    const matCeil  = new THREE.MeshLambertMaterial({ map: texCeil });
+    const matWallIn  = new THREE.MeshLambertMaterial({ map: texWallIn });
+    const matWallOut = new THREE.MeshLambertMaterial({ map: texWallOut });
+    const matAccent = new THREE.MeshLambertMaterial({ color: 0x6b6560 });
+    const matDoorWood  = new THREE.MeshLambertMaterial({ color: 0x5c3a22 });
+    const matDoorFrame = new THREE.MeshLambertMaterial({ color: 0x3d2b1a });
+    const matGlass = new THREE.MeshLambertMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0.45 });
+    const matHandle = new THREE.MeshLambertMaterial({ color: 0xb0b0b0 });
+    const matStreet = new THREE.MeshLambertMaterial({ color: 0x555555 });
+    const matSidewalk = new THREE.MeshLambertMaterial({ color: 0x777770 });
+    const matB1 = new THREE.MeshLambertMaterial({ map: texB1 });
+    const matB2 = new THREE.MeshLambertMaterial({ map: texB2 });
+    const matB3 = new THREE.MeshLambertMaterial({ map: texB3 });
+    const matRoof = new THREE.MeshLambertMaterial({ color: 0x4a4540 });
+    const matWood = new THREE.MeshLambertMaterial({ color: 0x6b4e31 });
+    const matMetal = new THREE.MeshLambertMaterial({ color: 0x888888 });
+    const matPlastic = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
+    const matScreen = new THREE.MeshLambertMaterial({ color: 0x1a3a5a });
+    const matShelf = new THREE.MeshLambertMaterial({ color: 0x8b7355 });
+    const matGhostOk = new THREE.MeshLambertMaterial({ color: 0x44ff66, transparent: true, opacity: 0.45 });
+    const matGhostBad = new THREE.MeshLambertMaterial({ color: 0xff4444, transparent: true, opacity: 0.45 });
+
+    // ==================== КОЛЛАЙДЕРЫ ====================
+    const colliders = []; // static world
+    const furnitureList = []; // movable furniture with their colliders
+
+    function addStaticCollider(minX, maxX, minZ, maxZ) {
+      colliders.push({ minX, maxX, minZ, maxZ });
+    }
+
+    function circleVsAABB(px, pz, r, c) {
+      const cx = Math.max(c.minX, Math.min(px, c.maxX));
+      const cz = Math.max(c.minZ, Math.min(pz, c.maxZ));
+      const dx = px - cx, dz = pz - cz;
+      return dx * dx + dz * dz < r * r;
+    }
+
+    function resolveCircle(px, pz, r, extraColliders = []) {
+      let x = px, z = pz;
+      const all = colliders.concat(extraColliders);
+      for (let iter = 0; iter < 4; iter++) {
+        for (const c of all) {
+          const cx = Math.max(c.minX, Math.min(x, c.maxX));
+          const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
+          let dx = x - cx, dz = z - cz;
+          let dist = Math.hypot(dx, dz);
+          if (dist < r && dist > 0.0001) {
+            const o = r - dist;
+            x += (dx / dist) * o;
+            z += (dz / dist) * o;
+          } else if (dist < 0.0001) {
+            x += r;
+          }
+        }
+      }
+      return { x, z };
+    }
+
+    function aabbOverlap(a, b) {
+      return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+    }
+
+    // ==================== КОМОРКА ====================
+    const roomGroup = new THREE.Group();
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), matFloor);
+    floor.rotation.x = -Math.PI / 2;
+    roomGroup.add(floor);
+
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), matCeil);
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.y = ROOM.h;
+    roomGroup.add(ceil);
+
+    function thickWall(w, h, d, x, y, z) {
+      const g = new THREE.Group();
+      const inner = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matWallIn);
+      const outer = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, h + 0.01, d + 0.01), matWallOut);
+      g.add(inner, outer);
+      g.position.set(x, y, z);
+      return g;
+    }
+
+    roomGroup.add(thickWall(ROOM.w + WALL_T * 2, ROOM.h, WALL_T, 0, ROOM.h / 2, -halfD - WALL_T / 2));
+    addStaticCollider(-halfW - WALL_T, halfW + WALL_T, -halfD - WALL_T, -halfD);
+
+    roomGroup.add(thickWall(WALL_T, ROOM.h, ROOM.d + WALL_T * 2, -halfW - WALL_T / 2, ROOM.h / 2, 0));
+    addStaticCollider(-halfW - WALL_T, -halfW, -halfD - WALL_T, halfD + WALL_T);
+
+    roomGroup.add(thickWall(WALL_T, ROOM.h, ROOM.d + WALL_T * 2, halfW + WALL_T / 2, ROOM.h / 2, 0));
+    addStaticCollider(halfW, halfW + WALL_T, -halfD - WALL_T, halfD + WALL_T);
+
+    const sideW = (ROOM.w - doorW) / 2;
+    roomGroup.add(thickWall(sideW, ROOM.h, WALL_T, -halfW + sideW / 2, ROOM.h / 2, halfD + WALL_T / 2));
+    addStaticCollider(-halfW, -doorW / 2, halfD, halfD + WALL_T);
+
+    roomGroup.add(thickWall(sideW, ROOM.h, WALL_T, halfW - sideW / 2, ROOM.h / 2, halfD + WALL_T / 2));
+    addStaticCollider(doorW / 2, halfW, halfD, halfD + WALL_T);
+
+    const lintelH = ROOM.h - doorH;
+    roomGroup.add(thickWall(doorW, lintelH, WALL_T, 0, doorH + lintelH / 2, halfD + WALL_T / 2));
+
+    // плинтусы + балки
+    roomGroup.add(new THREE.Mesh(new THREE.BoxGeometry(ROOM.w - 0.05, 0.12, 0.06), matAccent).translateY(0.06).translateZ(-halfD + 0.03));
+    const sideBase = new THREE.BoxGeometry(0.06, 0.12, ROOM.d - 0.05);
+    [-halfW + 0.03, halfW - 0.03].forEach(x => {
+      const m = new THREE.Mesh(sideBase, matAccent);
+      m.position.set(x, 0.06, 0);
+      roomGroup.add(m);
+    });
+    const beamMat = new THREE.MeshLambertMaterial({ color: 0x5c564e });
+    for (let i = -1; i <= 1; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w - 0.2, 0.08, 0.12), beamMat);
+      b.position.set(0, ROOM.h - 0.05, i * 1.6);
+      roomGroup.add(b);
+    }
+    scene.add(roomGroup);
+
+    // ==================== ДВЕРЬ ====================
+    const doorGroup = new THREE.Group();
+    doorGroup.position.set(0, 0, halfD);
+
+    const frameT = 0.08, frameD = 0.14;
+    const fv = new THREE.BoxGeometry(frameT, doorH + 0.08, frameD);
+    doorGroup.add(new THREE.Mesh(fv, matDoorFrame).translateX(-doorW / 2 - frameT / 2).translateY(doorH / 2).translateZ(WALL_T / 2));
+    doorGroup.add(new THREE.Mesh(fv, matDoorFrame).translateX(doorW / 2 + frameT / 2).translateY(doorH / 2).translateZ(WALL_T / 2));
+    doorGroup.add(new THREE.Mesh(new THREE.BoxGeometry(doorW + frameT * 2, frameT, frameD), matDoorFrame).translateY(doorH + frameT / 2).translateZ(WALL_T / 2));
+    doorGroup.add(new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.12, 0.06, 0.22), matDoorFrame).translateY(0.03).translateZ(WALL_T / 2));
+
+    const leafW = doorW / 2 - 0.02;
+    // side: -1 = левая (петля слева, полотно вправо), +1 = правая (петля справа, полотно влево)
+    function makeLeaf(side) {
+      const g = new THREE.Group();
+      // Центр полотна относительно петли: всегда В СТОРОНУ ПРОЁМА
+      const cx = -side * (leafW / 2);
+
+      const lowerH = 0.85;
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(leafW, lowerH, 0.05), matDoorWood);
+      lower.position.set(cx, lowerH / 2 + 0.02, 0);
+      g.add(lower);
+
+      const midBar = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.02, 0.08, 0.06), matDoorWood);
+      midBar.position.set(cx, lowerH + 0.04, 0.01);
+      g.add(midBar);
+
+      const glassH = doorH - lowerH - 0.22;
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.12, glassH, 0.02), matGlass);
+      glass.position.set(cx, lowerH + 0.08 + glassH / 2, 0.02);
+      g.add(glass);
+
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.07, 0.055), matDoorWood);
+      topRail.position.set(cx, doorH - 0.06, 0.01);
+      g.add(topRail);
+
+      // Боковые планки рамы стекла
+      const sideRailGeo = new THREE.BoxGeometry(0.06, glassH + 0.05, 0.055);
+      const railOuter = new THREE.Mesh(sideRailGeo, matDoorWood); // у петли
+      railOuter.position.set(cx + side * (leafW / 2 - 0.03), lowerH + 0.08 + glassH / 2, 0.01);
+      g.add(railOuter);
+      const railInner = new THREE.Mesh(sideRailGeo, matDoorWood); // у центра проёма
+      railInner.position.set(cx - side * (leafW / 2 - 0.03), lowerH + 0.08 + glassH / 2, 0.01);
+      g.add(railInner);
+
+      // Ручка ближе к центру проёма
+      const hx = cx - side * (leafW * 0.28);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.18, 0.05), matHandle);
+      handle.position.set(hx, 1.0, 0.06);
+      g.add(handle);
+      const hBase1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.03), matHandle);
+      hBase1.position.set(hx, 1.08, 0.04);
+      g.add(hBase1);
+      const hBase2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.03), matHandle);
+      hBase2.position.set(hx, 0.92, 0.04);
+      g.add(hBase2);
+
+      // Петля на краю проёма
+      g.position.set(side * doorW / 2, 0, WALL_T / 2);
+      return g;
+    }
+    const leftLeaf = makeLeaf(-1);
+    const rightLeaf = makeLeaf(1);
+    doorGroup.add(leftLeaf, rightLeaf);
+    scene.add(doorGroup);
+
+    let doorOpen = false, doorAnimating = false;
+    // ~95° — не уходит в стену, но достаточно для прохода
+    const DOOR_ANGLE = Math.PI * 0.53;
+    let doorColliderRef = null; // ссылка на объект коллайдера, а не индекс
+
+    function updateDoorCollider() {
+      // Удаляем старый коллайдер двери, если был
+      if (doorColliderRef) {
+        const idx = colliders.indexOf(doorColliderRef);
+        if (idx !== -1) colliders.splice(idx, 1);
+        doorColliderRef = null;
+      }
+      // Добавляем хитбокс только когда дверь полностью закрыта
+      if (!doorOpen) {
+        doorColliderRef = {
+          minX: -doorW / 2 + 0.04,
+          maxX:  doorW / 2 - 0.04,
+          minZ: halfD - 0.06,
+          maxZ: halfD + WALL_T + 0.08
+        };
+        colliders.push(doorColliderRef);
+      }
+    }
+    updateDoorCollider();
+
+    // ==================== УЛИЦА ====================
+    const city = new THREE.Group();
+    city.add(new THREE.Mesh(new THREE.PlaneGeometry(16, 4.5), matSidewalk).rotateX(-Math.PI / 2).translateY(0.01).translateZ(halfD + 2.4));
+    city.add(new THREE.Mesh(new THREE.PlaneGeometry(32, 12), matStreet).rotateX(-Math.PI / 2).translateZ(halfD + 10.5));
+    const lineMat = new THREE.MeshLambertMaterial({ color: 0xcccc66 });
+    for (let i = -4; i <= 4; i++) {
+      city.add(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.16), lineMat).rotateX(-Math.PI / 2).translateY(0.02).translateX(i * 3.5).translateZ(halfD + 10.5));
+    }
+
+    function makeBuilding(w, h, d, x, z, mat) {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat).translateY(h / 2));
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.25, d + 0.3), matRoof).translateY(h + 0.12));
+      g.position.set(x, 0, z);
+      addStaticCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+      return g;
+    }
+    city.add(makeBuilding(7, 8, 4, -6, halfD + 18.5, matB1));
+    city.add(makeBuilding(6, 10, 4, 2.5, halfD + 19, matB2));
+    city.add(makeBuilding(5.5, 7, 3.5, 9, halfD + 18, matB3));
+    city.add(makeBuilding(5, 9, 6, -11.5, halfD + 9.5, matB2));
+    city.add(makeBuilding(4.5, 7.5, 5, 11.5, halfD + 8.5, matB1));
+    city.add(makeBuilding(6, 11, 5, -11, halfD + 15.5, matB3));
+    city.add(makeBuilding(8, 9, 4, -3.5, halfD + 25, matB1));
+    city.add(makeBuilding(7, 12, 4, 5.5, halfD + 26, matB2));
+    scene.add(city);
+
+    // ==================== ПРОХОЖИЕ ====================
+    const pedestrians = [];
+    const PED_COLORS = [0x3a5f8a, 0x8a3a3a, 0x3a8a5a, 0x6a5a3a, 0x5a3a6a, 0x2a2a2a, 0xc4a070, 0x4a6a8a];
+    const PED_MAX = 10;
+    const streetZ = halfD + 10.5;
+    const sidewalkZ = halfD + 3.8;
+
+    function createPedestrian() {
+      const g = new THREE.Group();
+      const bodyColor = PED_COLORS[Math.floor(Math.random() * PED_COLORS.length)];
+      const skinColor = 0xe0b090;
+      // тело
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.35, 0.5, 0.22),
+        new THREE.MeshLambertMaterial({ color: bodyColor })
+      );
+      torso.position.y = 1.05;
+      g.add(torso);
+      // голова
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.22, 0.22),
+        new THREE.MeshLambertMaterial({ color: skinColor })
+      );
+      head.position.y = 1.42;
+      g.add(head);
+      // ноги
+      const legMat = new THREE.MeshLambertMaterial({ color: 0x2a2a35 });
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.12), legMat);
+      legL.position.set(-0.09, 0.28, 0);
+      g.add(legL);
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.12), legMat);
+      legR.position.set(0.09, 0.28, 0);
+      g.add(legR);
+      // руки
+      const armMat = new THREE.MeshLambertMaterial({ color: bodyColor });
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), armMat);
+      armL.position.set(-0.24, 1.05, 0);
+      g.add(armL);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), armMat);
+      armR.position.set(0.24, 1.05, 0);
+      g.add(armR);
+
+      g.userData.legL = legL;
+      g.userData.legR = legR;
+      g.userData.phase = Math.random() * Math.PI * 2;
+      return g;
+    }
+
+    function spawnPedestrian() {
+      if (pedestrians.length >= PED_MAX) return;
+      const ped = createPedestrian();
+      const onSidewalk = Math.random() < 0.45;
+      const zBase = onSidewalk ? sidewalkZ + (Math.random() - 0.5) * 1.2 : streetZ + (Math.random() - 0.5) * 2.5;
+      const fromLeft = Math.random() < 0.5;
+      const x = fromLeft ? -14 : 14;
+      const speed = 1.1 + Math.random() * 0.9;
+      const dir = fromLeft ? 1 : -1;
+      ped.position.set(x, 0, zBase);
+      ped.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      scene.add(ped);
+      pedestrians.push({
+        mesh: ped,
+        speed,
+        dir,
+        zBase,
+        life: 18 + Math.random() * 20
+      });
+    }
+
+    // сразу несколько
+    for (let i = 0; i < 5; i++) {
+      spawnPedestrian();
+      // разброс по X
+      const last = pedestrians[pedestrians.length - 1];
+      last.mesh.position.x = (Math.random() - 0.5) * 24;
+      last.life = 10 + Math.random() * 20;
+    }
+
+    let pedSpawnTimer = 0;
+    function updatePedestrians(dt) {
+      pedSpawnTimer -= dt;
+      if (pedSpawnTimer <= 0) {
+        spawnPedestrian();
+        pedSpawnTimer = 1.5 + Math.random() * 2.5;
+      }
+      for (let i = pedestrians.length - 1; i >= 0; i--) {
+        const p = pedestrians[i];
+        p.mesh.position.x += p.dir * p.speed * dt;
+        p.life -= dt;
+        // лёгкая «походка»
+        p.mesh.userData.phase += dt * 8;
+        const swing = Math.sin(p.mesh.userData.phase) * 0.25;
+        p.mesh.userData.legL.rotation.x = swing;
+        p.mesh.userData.legR.rotation.x = -swing;
+        // уход за край
+        if (p.life <= 0 || p.mesh.position.x < -16 || p.mesh.position.x > 16) {
+          scene.remove(p.mesh);
+          pedestrians.splice(i, 1);
+        }
+      }
+    }
+
+    const worldBounds = { minX: -14, maxX: 14, minZ: -halfD - 0.5, maxZ: halfD + 28 };
+
+    // ==================== МЕБЕЛЬ ====================
+    // Создаём модели
+
+    function createLamp() {
+      const g = new THREE.Group();
+      // стойка
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.4, 8), matMetal);
+      pole.position.y = 0.7;
+      g.add(pole);
+      // основание
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.06, 10), matMetal);
+      base.position.y = 0.03;
+      g.add(base);
+      // абажур
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.22, 10, 1, true), new THREE.MeshLambertMaterial({ color: 0xf5e6c8, side: THREE.DoubleSide }));
+      shade.position.y = 1.45;
+      g.add(shade);
+      // лампочка внутри
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffee, emissive: 0xffffaa, emissiveIntensity: 0.6 }));
+      bulb.position.y = 1.4;
+      g.add(bulb);
+      // свет от лампы
+      const light = new THREE.PointLight(0xfff0d0, 0.55, 5);
+      light.position.y = 1.4;
+      g.add(light);
+
+      g.userData.size = { w: 0.5, d: 0.5, h: 1.6 }; // для коллайдера
+      return g;
+    }
+
+    function createCashRegister() {
+      const g = new THREE.Group();
+      // корпус
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.55), matPlastic);
+      body.position.y = 0.95;
+      g.add(body);
+      // ножка / стойка
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.45), matWood);
+      stand.position.y = 0.4;
+      g.add(stand);
+      // экран
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.04), matScreen);
+      screen.position.set(0.15, 1.25, 0.1);
+      screen.rotation.x = -0.3;
+      g.add(screen);
+      // клавиатура
+      const keys = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.25), matMetal);
+      keys.position.set(-0.15, 1.14, 0.05);
+      g.add(keys);
+      // денежный ящик
+      const drawer = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.4), matMetal);
+      drawer.position.set(0, 0.75, 0.05);
+      g.add(drawer);
+
+      g.userData.size = { w: 0.95, d: 0.6, h: 1.4 };
+      return g;
+    }
+
+    function createShelf() {
+      const g = new THREE.Group();
+      const width = 1.9;
+      const depth = 0.55;
+      const height = 2.2;
+      const levels = 5;
+      const shelfThick = 0.045;
+      const postSize = 0.055;
+
+      // 4 стойки
+      const postGeo = new THREE.BoxGeometry(postSize, height, postSize);
+      const positions = [
+        [-width/2 + postSize/2, height/2, -depth/2 + postSize/2],
+        [ width/2 - postSize/2, height/2, -depth/2 + postSize/2],
+        [-width/2 + postSize/2, height/2,  depth/2 - postSize/2],
+        [ width/2 - postSize/2, height/2,  depth/2 - postSize/2],
+      ];
+      positions.forEach(p => {
+        const post = new THREE.Mesh(postGeo, matMetal);
+        post.position.set(...p);
+        g.add(post);
+      });
+
+      // 5 полок + разделители (2 ячейки)
+      const shelfGeo = new THREE.BoxGeometry(width - 0.02, shelfThick, depth - 0.02);
+      const dividerGeo = new THREE.BoxGeometry(0.03, 0.22, depth - 0.06);
+      const slotHeight = (height - 0.15) / levels;
+
+      for (let i = 0; i < levels; i++) {
+        const y = 0.12 + i * slotHeight + shelfThick / 2;
+        const shelf = new THREE.Mesh(shelfGeo, matShelf);
+        shelf.position.y = y;
+        g.add(shelf);
+
+        // вертикальный разделитель посередине → 2 ячейки
+        const div = new THREE.Mesh(dividerGeo, matWood);
+        div.position.set(0, y + 0.12, 0);
+        g.add(div);
+      }
+
+      // верхняя крышка
+      const top = new THREE.Mesh(new THREE.BoxGeometry(width, 0.03, depth), matShelf);
+      top.position.y = height - 0.02;
+      g.add(top);
+
+      g.userData.size = { w: width, d: depth, h: height };
+      g.userData.slots = []; // 5 полок × 2 ячейки
+      for (let i = 0; i < levels; i++) {
+        g.userData.slots.push({ level: i, cell: 0, occupied: false, productId: null, product: null, count: 0, visuals: [] });
+        g.userData.slots.push({ level: i, cell: 1, occupied: false, productId: null, product: null, count: 0, visuals: [] });
+      }
+      return g;
+    }
+
+    function createComputer() {
+      const g = new THREE.Group();
+
+      // Стол
+      const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.6), matWood);
+      deskTop.position.y = 0.75;
+      g.add(deskTop);
+      // Ножки стола
+      const legGeo = new THREE.BoxGeometry(0.06, 0.75, 0.06);
+      [[-0.48, -0.24], [0.48, -0.24], [-0.48, 0.24], [0.48, 0.24]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(legGeo, matMetal);
+        leg.position.set(lx, 0.375, lz);
+        g.add(leg);
+      });
+
+      // Си системный блок
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.4), matPlastic);
+      tower.position.set(-0.38, 0.75 + 0.21, -0.05);
+      g.add(tower);
+      // Индикатор на корпусе
+      const led = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 0.03, 0.01),
+        new THREE.MeshLambertMaterial({ color: 0x33ff66, emissive: 0x22aa44, emissiveIntensity: 0.5 })
+      );
+      led.position.set(-0.38, 0.9, 0.16);
+      g.add(led);
+
+      // Монитор — подставка
+      const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.12), matMetal);
+      monStand.position.set(0.1, 0.75 + 0.09, -0.05);
+      g.add(monStand);
+      const monBase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.16), matMetal);
+      monBase.position.set(0.1, 0.77, 0.02);
+      g.add(monBase);
+      // Экран
+      const monFrame = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.38, 0.04), matPlastic);
+      monFrame.position.set(0.1, 1.12, -0.05);
+      g.add(monFrame);
+      const screen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.48, 0.32, 0.02),
+        new THREE.MeshLambertMaterial({ color: 0x1a4a7a, emissive: 0x0a2040, emissiveIntensity: 0.4 })
+      );
+      screen.position.set(0.1, 1.12, -0.02);
+      g.add(screen);
+
+      // Клавиатура
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.15), matPlastic);
+      kb.position.set(0.12, 0.78, 0.18);
+      g.add(kb);
+
+      // Мышь
+      const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.1), matPlastic);
+      mouse.position.set(0.42, 0.78, 0.18);
+      g.add(mouse);
+
+      g.userData.size = { w: 1.15, d: 0.65, h: 1.35 };
+      return g;
+    }
+
+    // Создаём экземпляры и ставим в комнату
+    function registerFurniture(mesh, name, x, z, rotY = 0) {
+      mesh.position.set(x, 0, z);
+      mesh.rotation.y = rotY;
+      scene.add(mesh);
+
+      const s = mesh.userData.size;
+      const halfSW = s.w / 2, halfSD = s.d / 2;
+      // AABB в локальных осях с учётом поворота (упрощённо для 0/90)
+      const col = {
+        minX: x - halfSW - 0.02,
+        maxX: x + halfSW + 0.02,
+        minZ: z - halfSD - 0.02,
+        maxZ: z + halfSD + 0.02,
+        mesh,
+        name
+      };
+      // Более точный коллайдер с учётом yaw
+      updateFurnitureCollider(col);
+
+      furnitureList.push({
+        mesh,
+        name,
+        collider: col,
+        size: s
+      });
+      return furnitureList[furnitureList.length - 1];
+    }
+
+    function updateFurnitureCollider(col) {
+      const mesh = col.mesh;
+      const s = mesh.userData.size;
+      const yaw = mesh.rotation.y;
+      // Проекция размеров на оси мира
+      const cos = Math.abs(Math.cos(yaw));
+      const sin = Math.abs(Math.sin(yaw));
+      const hw = (s.w * cos + s.d * sin) / 2 + 0.03;
+      const hd = (s.w * sin + s.d * cos) / 2 + 0.03;
+      col.minX = mesh.position.x - hw;
+      col.maxX = mesh.position.x + hw;
+      col.minZ = mesh.position.z - hd;
+      col.maxZ = mesh.position.z + hd;
+    }
+
+    // Начальная расстановка
+    registerFurniture(createLamp(), 'Лампочка', -2.0, -1.5);
+    registerFurniture(createCashRegister(), 'Касса', 1.8, 1.8, Math.PI);
+    registerFurniture(createShelf(), 'Стеллаж', -1.8, 1.2, Math.PI / 2);
+    registerFurniture(createComputer(), 'Компьютер', 0.3, -1.8, 0);
+
+    // ==================== РЕЖИМ РАССТАНОВКИ ====================
+    const placeState = {
+      active: false,
+      phase: 'select',       // 'select' | 'move'
+      currentIndex: -1,
+      ghost: null,
+      valid: false,
+      placePos: new THREE.Vector3(),
+      placeRot: 0,
+      highlighted: null      // currently looked-at furniture mesh
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const targetPoint = new THREE.Vector3();
+
+    function getFurnitureCollidersExcept(skipMesh) {
+      return furnitureList
+        .filter(f => f.mesh !== skipMesh)
+        .map(f => f.collider);
+    }
+
+    function isPlacementValid(x, z, size, rotY, skipMesh) {
+      const cos = Math.abs(Math.cos(rotY));
+      const sin = Math.abs(Math.sin(rotY));
+      const hw = (size.w * cos + size.d * sin) / 2 + 0.04;
+      const hd = (size.w * sin + size.d * cos) / 2 + 0.04;
+
+      const box = {
+        minX: x - hw,
+        maxX: x + hw,
+        minZ: z - hd,
+        maxZ: z + hd
+      };
+
+      // Стены и статика
+      for (const c of colliders) {
+        if (aabbOverlap(box, c)) return false;
+      }
+      // Другая мебель
+      for (const f of furnitureList) {
+        if (f.mesh === skipMesh) continue;
+        if (aabbOverlap(box, f.collider)) return false;
+      }
+      // Игрок
+      const playerBox = {
+        minX: camera.position.x - PLAYER.radius - 0.15,
+        maxX: camera.position.x + PLAYER.radius + 0.15,
+        minZ: camera.position.z - PLAYER.radius - 0.15,
+        maxZ: camera.position.z + PLAYER.radius + 0.15
+      };
+      if (aabbOverlap(box, playerBox)) return false;
+
+      // Внутри комнаты или на тротуаре (ограничим пока комнатой + чуть снаружи)
+      if (x < -halfW + 0.3 || x > halfW - 0.3) return false;
+      if (z < -halfD + 0.3 || z > halfD + 3.5) return false;
+
+      return true;
+    }
+
+    function createGhost(sourceMesh) {
+      // Клонируем до того как оригинал скроют, либо принудительно включаем visible
+      const wasVisible = sourceMesh.visible;
+      sourceMesh.visible = true;
+      const ghost = sourceMesh.clone(true);
+      sourceMesh.visible = wasVisible;
+
+      ghost.visible = true;
+      ghost.traverse(obj => {
+        obj.visible = true;
+        if (obj.isLight) {
+          obj.visible = false;
+          return;
+        }
+        if (obj.isMesh) {
+          obj.material = matGhostOk.clone();
+          obj.material.transparent = true;
+          obj.material.opacity = 0.45;
+          obj.material.depthWrite = false;
+        }
+      });
+      scene.add(ghost);
+      return ghost;
+    }
+
+    function setGhostMaterial(valid) {
+      if (!placeState.ghost) return;
+      const mat = valid ? matGhostOk : matGhostBad;
+      placeState.ghost.traverse(obj => {
+        if (obj.isMesh) obj.material = mat;
+      });
+    }
+
+    function clearHighlight() {
+      if (placeState.highlighted) {
+        placeState.highlighted.traverse(o => {
+          if (o.isMesh && o.userData._origMat) {
+            o.material = o.userData._origMat;
+            delete o.userData._origMat;
+          }
+        });
+        placeState.highlighted = null;
+      }
+    }
+
+    function highlightFurniture(mesh) {
+      if (placeState.highlighted === mesh) return;
+      clearHighlight();
+      placeState.highlighted = mesh;
+      mesh.traverse(o => {
+        if (o.isMesh && !o.userData._origMat) {
+          o.userData._origMat = o.material;
+          const m = o.material.clone();
+          m.emissive = new THREE.Color(0x3355aa);
+          m.emissiveIntensity = 0.35;
+          o.material = m;
+        }
+      });
+    }
+
+    function enterPlaceMode() {
+      placeState.active = true;
+      placeState.phase = 'select';
+      placeState.currentIndex = -1;
+      if (placeState.ghost) {
+        scene.remove(placeState.ghost);
+        placeState.ghost = null;
+      }
+      clearHighlight();
+
+      document.getElementById('place-panel').classList.add('visible');
+      document.getElementById('place-mode-title').textContent = 'Наведи на мебель и нажми E';
+      document.getElementById('place-item-name').textContent = '—';
+      document.getElementById('rot-controls').style.display = 'none';
+      document.getElementById('place-hint-text').textContent = 'P — отмена';
+      document.getElementById('btn-place').classList.add('active');
+      document.getElementById('crosshair').classList.add('place-mode');
+      hideStartHint();
+    }
+
+    function exitPlaceMode() {
+      placeState.active = false;
+      placeState.phase = 'select';
+      // Вернуть видимость если что-то двигали
+      if (placeState.currentIndex >= 0 && furnitureList[placeState.currentIndex]) {
+        furnitureList[placeState.currentIndex].mesh.visible = true;
+      }
+      placeState.currentIndex = -1;
+      if (placeState.ghost) {
+        scene.remove(placeState.ghost);
+        placeState.ghost = null;
+      }
+      clearHighlight();
+      furnitureList.forEach(f => { f.mesh.visible = true; });
+
+      document.getElementById('place-panel').classList.remove('visible');
+      document.getElementById('btn-place').classList.remove('active');
+      document.getElementById('crosshair').classList.remove('place-mode', 'place-valid', 'place-invalid');
+    }
+
+    function pickFurnitureForMove(index) {
+      placeState.phase = 'move';
+      placeState.currentIndex = index;
+      clearHighlight();
+
+      const item = furnitureList[index];
+
+      // Сначала делаем ghost (пока оригинал ещё visible)
+      if (placeState.ghost) scene.remove(placeState.ghost);
+      placeState.ghost = createGhost(item.mesh);
+      placeState.placeRot = item.mesh.rotation.y;
+      placeState.placePos.copy(item.mesh.position);
+      placeState.ghost.position.copy(placeState.placePos);
+      placeState.ghost.rotation.y = placeState.placeRot;
+
+      // Потом прячем оригинал
+      item.mesh.visible = false;
+
+      document.getElementById('place-mode-title').textContent = 'Перемещение';
+      document.getElementById('place-item-name').textContent = item.name;
+      document.getElementById('rot-controls').style.display = 'flex';
+      document.getElementById('place-hint-text').textContent = 'E — поставить · P — отмена';
+    }
+
+    function tryPlaceFurniture() {
+      if (!placeState.active || placeState.phase !== 'move' || !placeState.valid) return;
+
+      const item = furnitureList[placeState.currentIndex];
+      item.mesh.position.copy(placeState.placePos);
+      item.mesh.rotation.y = placeState.placeRot;
+      item.mesh.visible = true;
+      updateFurnitureCollider(item.collider);
+
+      if (placeState.ghost) {
+        scene.remove(placeState.ghost);
+        placeState.ghost = null;
+      }
+
+      interactHint.textContent = item.name + ' установлена';
+      interactHint.classList.add('visible');
+      setTimeout(() => interactHint.classList.remove('visible'), 900);
+
+      // Возврат в режим выбора
+      placeState.phase = 'select';
+      placeState.currentIndex = -1;
+      document.getElementById('place-mode-title').textContent = 'Наведи на мебель и нажми E';
+      document.getElementById('place-item-name').textContent = '—';
+      document.getElementById('rot-controls').style.display = 'none';
+      document.getElementById('place-hint-text').textContent = 'P — отмена';
+      document.getElementById('crosshair').classList.remove('place-valid', 'place-invalid');
+    }
+
+    function getLookedAtFurniture() {
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const meshes = [];
+      furnitureList.forEach(f => {
+        if (!f.mesh.visible) return;
+        f.mesh.traverse(o => { if (o.isMesh) meshes.push(o); });
+      });
+      const hits = raycaster.intersectObjects(meshes, false);
+      if (hits.length === 0) return -1;
+      // Найти индекс мебели по мешу
+      const hitMesh = hits[0].object;
+      for (let i = 0; i < furnitureList.length; i++) {
+        let found = false;
+        furnitureList[i].mesh.traverse(o => { if (o === hitMesh) found = true; });
+        if (found) return i;
+      }
+      return -1;
+    }
+
+    // ==================== ЭКОНОМИКА И КОМПЬЮТЕР ====================
+    let playerMoney = 500;
+
+    // Стартовые товары как в оригинале (коробка)
+    // Стартовые товары по вики (Store Level 0)
+    // shelfCap = единиц в одной ячейке полки; units = в одной коробке
+    // Источник: fandom Products + Capacity Planning guide
+    const PRODUCTS = [
+      { id: 'chokipik', name: 'Хлопья Chokipik', brand: 'Chokipik', units: 12, shelfCap: 12, price: 28, icon: '🥣', color: '#c45c26' },
+      { id: 'bread', name: "Хлеб Ron's", brand: "Ron's", units: 12, shelfCap: 12, price: 22, icon: '🍞', color: '#d4a574' },
+      { id: 'flour', name: 'Мука Kraftung', brand: 'Kraftung', units: 8, shelfCap: 8, price: 18, icon: '🌾', color: '#e8d5a3' },
+      { id: 'oil', name: 'Масло Lespieds', brand: 'Lespieds', units: 12, shelfCap: 12, price: 26, icon: '🫒', color: '#c8b35a' },
+      { id: 'pasta', name: 'Паста Panzati', brand: 'Panzati', units: 8, shelfCap: 8, price: 20, icon: '🍝', color: '#e8c87a' },
+      { id: 'sugar', name: 'Сахарная пудра Susu', brand: 'Susu', units: 12, shelfCap: 12, price: 16, icon: '🧂', color: '#f0f0f0' },
+    ];
+
+    // Коробки во дворе
+    // entry: { mesh, product, count, vx, vz, halfW, halfD }
+    const deliveryBoxes = [];
+    const matBox = new THREE.MeshLambertMaterial({ color: 0xc4a574 });
+    const matBoxTape = new THREE.MeshLambertMaterial({ color: 0xb8860b });
+    const matBoxLabel = new THREE.MeshLambertMaterial({ color: 0xf5f0e0 });
+    const BOX_HALF_W = 0.28;
+    const BOX_HALF_D = 0.23;
+    const BOX_PUSH = 2.6;
+    const BOX_FRICTION = 4.5;
+
+    // Точки появления коробок во дворе
+    const DROP_SPOTS = [];
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 4; col++) {
+        DROP_SPOTS.push({
+          x: -1.8 + col * 1.15,
+          z: halfD + 1.2 + row * 0.85
+        });
+      }
+    }
+    let nextDropIndex = 0;
+
+    // Несём коробку
+    let heldBox = null; // deliveryBoxes entry
+
+    function makeCountTexture(count) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f5f0e0';
+      ctx.fillRect(0, 0, 128, 64);
+      ctx.fillStyle = '#222';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('×' + count, 64, 32);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function createDeliveryBox(product) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.45), matBox);
+      body.position.y = 0.2;
+      g.add(body);
+      const tape = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.46), matBoxTape);
+      tape.position.y = 0.2;
+      g.add(tape);
+      // Этикетка со счётчиком
+      const labelMat = new THREE.MeshLambertMaterial({ map: makeCountTexture(product.units) });
+      const label = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, 0.01), labelMat);
+      label.position.set(0.05, 0.22, 0.23);
+      label.name = 'countLabel';
+      g.add(label);
+      // цветной маркер
+      const marker = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.12, 0.01),
+        new THREE.MeshLambertMaterial({ color: product.color || 0x888888 })
+      );
+      marker.position.set(-0.14, 0.22, 0.235);
+      g.add(marker);
+
+      g.userData.productId = product.id;
+      g.userData.product = product;
+      g.userData.isDeliveryBox = true;
+      return g;
+    }
+
+    function updateBoxCountLabel(entry) {
+      const label = entry.mesh.getObjectByName('countLabel');
+      if (!label) return;
+      if (label.material.map) label.material.map.dispose();
+      label.material.map = makeCountTexture(entry.count);
+      label.material.needsUpdate = true;
+    }
+
+    function spawnDeliveryBox(product) {
+      const spot = DROP_SPOTS[nextDropIndex % DROP_SPOTS.length];
+      nextDropIndex++;
+      const jx = (Math.random() - 0.5) * 0.15;
+      const jz = (Math.random() - 0.5) * 0.15;
+
+      const box = createDeliveryBox(product);
+      box.position.set(spot.x + jx, 0, spot.z + jz);
+      box.rotation.y = (Math.random() - 0.5) * 0.4;
+      scene.add(box);
+
+      const entry = {
+        mesh: box,
+        product,
+        productId: product.id,
+        count: product.units,
+        vx: 0,
+        vz: 0,
+        halfW: BOX_HALF_W,
+        halfD: BOX_HALF_D
+      };
+      deliveryBoxes.push(entry);
+      showPcToast(`Доставлено: ${product.name} (×${product.units})`);
+    }
+
+    function scheduleDelivery(product) {
+      showPcToast(`Заказ принят: ${product.name} (3 сек.)`);
+      setTimeout(() => spawnDeliveryBox(product), 3000);
+    }
+
+    function getBoxCollider(entry) {
+      return {
+        minX: entry.mesh.position.x - entry.halfW,
+        maxX: entry.mesh.position.x + entry.halfW,
+        minZ: entry.mesh.position.z - entry.halfD,
+        maxZ: entry.mesh.position.z + entry.halfD
+      };
+    }
+
+    function getNearestBox(maxDist = 1.6) {
+      let best = null, bestD = maxDist;
+      for (const b of deliveryBoxes) {
+        if (b === heldBox) continue;
+        if (b.count <= 0) continue;
+        const dx = camera.position.x - b.mesh.position.x;
+        const dz = camera.position.z - b.mesh.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < bestD) { bestD = d; best = b; }
+      }
+      return best;
+    }
+
+    function pickupBox(entry) {
+      heldBox = entry;
+      entry.vx = 0;
+      entry.vz = 0;
+      // коробка «в руках» — перед камерой
+      entry.mesh.visible = true;
+      showPcToast(`${entry.product.name} ×${entry.count}`);
+    }
+
+    function dropHeldBox() {
+      if (!heldBox) return;
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      heldBox.mesh.position.set(
+        camera.position.x + forward.x * 0.9,
+        0,
+        camera.position.z + forward.z * 0.9
+      );
+      heldBox.mesh.rotation.set(0, state.yaw, 0);
+      heldBox.mesh.visible = true;
+      heldBox = null;
+    }
+
+    function updateHeldBoxVisual() {
+      if (!heldBox) return;
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      heldBox.mesh.position.set(
+        camera.position.x + forward.x * 0.7 + right.x * 0.25,
+        camera.position.y - 0.35,
+        camera.position.z + forward.z * 0.7 + right.z * 0.25
+      );
+      heldBox.mesh.rotation.set(0.15, state.yaw, 0);
+    }
+
+    // Выкладка на полку
+    function getLookedAtShelfSlot() {
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const shelfMeshes = [];
+      furnitureList.forEach(f => {
+        if (f.name !== 'Стеллаж') return;
+        f.mesh.traverse(o => { if (o.isMesh) shelfMeshes.push(o); });
+      });
+      const hits = raycaster.intersectObjects(shelfMeshes, false);
+      if (!hits.length) return null;
+      const hit = hits[0];
+      // Найти стеллаж
+      let shelfItem = null;
+      for (const f of furnitureList) {
+        if (f.name !== 'Стеллаж') continue;
+        let found = false;
+        f.mesh.traverse(o => { if (o === hit.object) found = true; });
+        if (found) { shelfItem = f; break; }
+      }
+      if (!shelfItem) return null;
+
+      // Локальная точка попадания
+      const local = shelfItem.mesh.worldToLocal(hit.point.clone());
+      const size = shelfItem.mesh.userData.size;
+      const levels = 5;
+      const slotH = (size.h - 0.15) / levels;
+      let level = Math.floor((local.y - 0.08) / slotH);
+      level = Math.max(0, Math.min(levels - 1, level));
+      const cell = local.x < 0 ? 0 : 1;
+
+      const slotIndex = level * 2 + cell;
+      const slot = shelfItem.mesh.userData.slots[slotIndex];
+      if (!slot) return null;
+
+      return { shelfItem, slot, level, cell, localY: 0.12 + level * slotH + 0.08 };
+    }
+
+    function stockToShelf() {
+      if (!heldBox || heldBox.count <= 0) return false;
+      const target = getLookedAtShelfSlot();
+      if (!target) return false;
+
+      const { shelfItem, slot, level, cell, localY } = target;
+      const product = heldBox.product;
+      const maxPer = product.shelfCap || product.units || 12;
+
+      // Если ячейка занята другим товаром — нельзя
+      if (slot.productId && slot.productId !== product.id) {
+        showPcToast('Ячейка занята другим товаром');
+        return true;
+      }
+
+      const space = maxPer - (slot.count || 0);
+      if (space <= 0) {
+        showPcToast('Ячейка полная');
+        return true;
+      }
+
+      const put = Math.min(space, heldBox.count);
+      slot.productId = product.id;
+      slot.product = product;
+      slot.count = (slot.count || 0) + put;
+      slot.occupied = true;
+      heldBox.count -= put;
+      updateBoxCountLabel(heldBox);
+
+      // Визуал товаров на полке
+      refreshShelfSlotVisual(shelfItem, slot, level, cell, localY);
+
+      showPcToast(`Выставлено ${put} шт. (в коробке ${heldBox.count})`);
+
+      if (heldBox.count <= 0) {
+        // Пустая коробка — убираем
+        scene.remove(heldBox.mesh);
+        const idx = deliveryBoxes.indexOf(heldBox);
+        if (idx >= 0) deliveryBoxes.splice(idx, 1);
+        heldBox = null;
+        showPcToast('Коробка пуста');
+      }
+      return true;
+    }
+
+    function refreshShelfSlotVisual(shelfItem, slot, level, cell, localY) {
+      // Удалить старые меши слота
+      if (slot.visuals) {
+        slot.visuals.forEach(m => shelfItem.mesh.remove(m));
+      }
+      slot.visuals = [];
+      if (!slot.count || !slot.product) return;
+
+      const size = shelfItem.mesh.userData.size;
+      const baseX = (cell === 0 ? -1 : 1) * (size.w / 4);
+      const product = slot.product;
+      // Визуал: показываем до 12 «пачек», рядами по 4
+      const show = Math.min(slot.count, 12);
+      const cols = 4;
+      for (let i = 0; i < show; i++) {
+        const item = new THREE.Mesh(
+          new THREE.BoxGeometry(0.11, 0.14, 0.09),
+          new THREE.MeshLambertMaterial({ color: product.color || 0xaaaaaa })
+        );
+        const row = Math.floor(i / cols);
+        const colI = i % cols;
+        item.position.set(
+          baseX + (colI - 1.5) * 0.13,
+          localY + 0.07 + row * 0.11,
+          0.02
+        );
+        shelfItem.mesh.add(item);
+        slot.visuals.push(item);
+      }
+    }
+
+    const pcOverlay = document.getElementById('pc-overlay');
+    const pcContent = document.getElementById('pc-content');
+    const pcMoneyEl = document.getElementById('pc-money');
+    const pcToast = document.getElementById('pc-toast');
+    let pcOpen = false;
+    let pcTab = 'order';
+
+    function updateMoneyUI() {
+      pcMoneyEl.textContent = '$' + playerMoney;
+    }
+
+    function showPcToast(msg) {
+      pcToast.textContent = msg;
+      pcToast.classList.add('show');
+      setTimeout(() => pcToast.classList.remove('show'), 1800);
+    }
+
+    function renderOrderTab() {
+      let html = '<div class="pc-section-title">Заказ товаров (цена за коробку)</div>';
+      PRODUCTS.forEach(p => {
+        const canBuy = playerMoney >= p.price;
+        html += `
+          <div class="product-row">
+            <div class="product-icon" style="background:${p.color}33">${p.icon}</div>
+            <div class="product-info">
+              <div class="product-name">${p.name}</div>
+              <div class="product-meta">${p.brand} · ${p.units} шт/коробка · полка ${p.shelfCap}</div>
+            </div>
+            <div class="product-price">$${p.price}</div>
+            <button class="product-buy" data-id="${p.id}" ${canBuy ? '' : 'disabled'} type="button">Купить</button>
+          </div>`;
+      });
+      pcContent.innerHTML = html;
+      pcContent.querySelectorAll('.product-buy').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-id');
+          const prod = PRODUCTS.find(x => x.id === id);
+          if (!prod || playerMoney < prod.price) return;
+          playerMoney -= prod.price;
+          updateMoneyUI();
+          showPcToast(`Куплено: ${prod.name} (−$${prod.price})`);
+          scheduleDelivery(prod);
+          renderOrderTab();
+        });
+      });
+    }
+
+    function renderMgmtTab() {
+      pcContent.innerHTML = `
+        <div class="pc-placeholder">
+          👷 Менеджмент<br><br>
+          Здесь можно будет нанимать<br>
+          кассиров, кладовщиков и других сотрудников.<br><br>
+          <span style="opacity:0.7">Скоро</span>
+        </div>`;
+    }
+
+    function renderBankTab() {
+      pcContent.innerHTML = `
+        <div class="pc-placeholder">
+          🏦 Банк<br><br>
+          Кредиты, депозиты и финансовая статистика.<br><br>
+          <span style="opacity:0.7">Скоро</span>
+        </div>`;
+    }
+
+    function renderFurnitureTab() {
+      pcContent.innerHTML = `
+        <div class="pc-placeholder">
+          🪑 Мебель<br><br>
+          Заказ полок, холодильников, касс и декора.<br><br>
+          <span style="opacity:0.7">Скоро</span>
+        </div>`;
+    }
+
+    function renderPcTab() {
+      if (pcTab === 'order') renderOrderTab();
+      else if (pcTab === 'mgmt') renderMgmtTab();
+      else if (pcTab === 'bank') renderBankTab();
+      else renderFurnitureTab();
+    }
+
+    function openComputer() {
+      pcOpen = true;
+      pcOverlay.classList.add('open');
+      updateMoneyUI();
+      renderPcTab();
+      hideStartHint();
+    }
+
+    function closeComputer() {
+      pcOpen = false;
+      pcOverlay.classList.remove('open');
+    }
+
+    document.getElementById('pc-close').addEventListener('click', closeComputer);
+    pcOverlay.addEventListener('click', e => {
+      if (e.target === pcOverlay) closeComputer();
+    });
+    document.querySelectorAll('.pc-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.pc-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        pcTab = tab.getAttribute('data-tab');
+        renderPcTab();
+      });
+    });
+
+    function getLookedAtComputer() {
+      // Ищем мебель с именем Компьютер под прицелом
+      const idx = getLookedAtFurniture();
+      if (idx < 0) return null;
+      const f = furnitureList[idx];
+      if (f && f.name === 'Компьютер') return f;
+      return null;
+    }
+
+    function isNearComputer() {
+      const comp = furnitureList.find(f => f.name === 'Компьютер');
+      if (!comp) return false;
+      const dx = camera.position.x - comp.mesh.position.x;
+      const dz = camera.position.z - comp.mesh.position.z;
+      return Math.hypot(dx, dz) < 2.0;
+    }
+
+    // ==================== УПРАВЛЕНИЕ ====================
+    const state = {
+      moveX: 0, moveZ: 0, yaw: 0, pitch: 0,
+      isRunning: false, keys: {}
+    };
+
+    window.addEventListener('keydown', e => {
+      state.keys[e.code] = true;
+      if (e.code === 'Escape' && pcOpen) {
+        closeComputer();
+        return;
+      }
+      if (pcOpen) return; // блокируем управление пока открыт ПК
+      if (e.code === 'KeyR') state.isRunning = true;
+      if (e.code === 'KeyE') tryInteract();
+      if (e.code === 'KeyP') togglePlaceMode();
+      if (placeState.active && placeState.phase === 'move') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyZ') placeState.placeRot -= Math.PI / 8;
+        if (e.code === 'ArrowRight' || e.code === 'KeyX') placeState.placeRot += Math.PI / 8;
+      }
+    });
+    window.addEventListener('keyup', e => {
+      state.keys[e.code] = false;
+      if (e.code === 'KeyR') state.isRunning = false;
+    });
+
+    function togglePlaceMode() {
+      if (placeState.active) exitPlaceMode();
+      else enterPlaceMode();
+    }
+
+    // Левый джойстик — ходьба
+    const joystickBase = document.getElementById('joystick-base');
+    const joystickStick = document.getElementById('joystick-stick');
+    let joyActive = false, joyId = null;
+    const maxStick = 42;
+
+    function updateJoy(cx, cy) {
+      const r = joystickBase.getBoundingClientRect();
+      let dx = cx - (r.left + r.width / 2);
+      let dy = cy - (r.top + r.height / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxStick) { dx = dx / dist * maxStick; dy = dy / dist * maxStick; }
+      joystickStick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      state.moveX = dx / maxStick;
+      state.moveZ = dy / maxStick;
+    }
+    function resetJoy() {
+      joyActive = false; joyId = null;
+      joystickStick.style.transform = 'translate(-50%, -50%)';
+      state.moveX = state.moveZ = 0;
+    }
+
+    document.getElementById('joystick-zone').addEventListener('touchstart', e => {
+      if (joyActive) return;
+      const t = e.changedTouches[0];
+      joyActive = true; joyId = t.identifier;
+      updateJoy(t.clientX, t.clientY);
+    }, { passive: true });
+
+    window.addEventListener('touchmove', e => {
+      if (joyActive) {
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyId) updateJoy(t.clientX, t.clientY);
+        }
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyId) resetJoy();
+      }
+    });
+    window.addEventListener('touchcancel', resetJoy);
+
+    // Кнопки
+    function bindBtn(el, down, up) {
+      const s = e => { e.preventDefault(); el.classList.add('active'); down(); };
+      const u = e => { e.preventDefault(); el.classList.remove('active'); up && up(); };
+      el.addEventListener('touchstart', s, { passive: false });
+      el.addEventListener('touchend', u, { passive: false });
+      el.addEventListener('touchcancel', u, { passive: false });
+      el.addEventListener('mousedown', s);
+      el.addEventListener('mouseup', u);
+      el.addEventListener('mouseleave', u);
+    }
+
+    bindBtn(document.getElementById('btn-run'), () => state.isRunning = true, () => state.isRunning = false);
+    bindBtn(document.getElementById('btn-interact'), () => tryInteract(), null);
+    bindBtn(document.getElementById('btn-place'), () => togglePlaceMode(), null);
+
+    // Кнопки поворота 22.5°
+    const ROT_STEP = Math.PI / 8; // 22.5 градусов
+    bindBtn(document.getElementById('btn-rot-left'), () => {
+      if (placeState.active) placeState.placeRot -= ROT_STEP;
+    }, null);
+    bindBtn(document.getElementById('btn-rot-right'), () => {
+      if (placeState.active) placeState.placeRot += ROT_STEP;
+    }, null);
+
+    // Осмотр камеры — свайп по правой части экрана
+    let lookActive = false, lookId = null, lastLX = 0, lastLY = 0;
+    renderer.domElement.addEventListener('touchstart', e => {
+      for (const t of e.changedTouches) {
+        // Правая половина экрана (не задеваем левый джойстик)
+        if (t.clientX > innerWidth * 0.42) {
+          lookActive = true;
+          lookId = t.identifier;
+          lastLX = t.clientX;
+          lastLY = t.clientY;
+          hideStartHint();
+          break;
+        }
+      }
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (!lookActive) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookId) {
+          state.yaw   -= (t.clientX - lastLX) * PLAYER.lookSpeed * 1.6;
+          state.pitch -= (t.clientY - lastLY) * PLAYER.lookSpeed * 1.6;
+          state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch));
+          lastLX = t.clientX;
+          lastLY = t.clientY;
+        }
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookId) {
+          lookActive = false;
+          lookId = null;
+        }
+      }
+    });
+
+    let pointerLocked = false;
+    renderer.domElement.addEventListener('click', () => {
+      if (!('ontouchstart' in window)) renderer.domElement.requestPointerLock();
+    });
+    document.addEventListener('pointerlockchange', () => {
+      pointerLocked = document.pointerLockElement === renderer.domElement;
+      if (pointerLocked) hideStartHint();
+    });
+    document.addEventListener('mousemove', e => {
+      if (!pointerLocked) return;
+      state.yaw   -= e.movementX * PLAYER.lookSpeed;
+      state.pitch -= e.movementY * PLAYER.lookSpeed;
+      state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch));
+    });
+
+    // ==================== ВЗАИМОДЕЙСТВИЕ ====================
+    const interactHint = document.getElementById('interact-hint');
+    const infoEl = document.getElementById('info');
+    const crosshair = document.getElementById('crosshair');
+
+    function isNearDoor() {
+      return Math.hypot(camera.position.x, camera.position.z - halfD) < 2.3 && Math.abs(camera.position.x) < 1.9;
+    }
+
+    function tryInteract() {
+      if (pcOpen) return;
+
+      if (placeState.active) {
+        if (placeState.phase === 'select') {
+          const idx = getLookedAtFurniture();
+          if (idx >= 0) {
+            pickFurnitureForMove(idx);
+          } else {
+            interactHint.textContent = 'Наведи прицел на мебель';
+            interactHint.classList.add('visible');
+            setTimeout(() => interactHint.classList.remove('visible'), 900);
+          }
+        } else {
+          tryPlaceFurniture();
+        }
+        return;
+      }
+
+      // Если несём коробку — пробуем выложить на полку или бросить
+      if (heldBox) {
+        if (stockToShelf()) return;
+        // Если не на полку — положить на пол
+        dropHeldBox();
+        showPcToast('Коробка поставлена');
+        return;
+      }
+
+      // Подбор коробки
+      const nearBox = getNearestBox(1.7);
+      if (nearBox) {
+        pickupBox(nearBox);
+        return;
+      }
+
+      // Компьютер
+      if (isNearComputer() && getLookedAtComputer()) {
+        openComputer();
+        return;
+      }
+      if (isNearComputer()) {
+        openComputer();
+        return;
+      }
+
+      if (doorAnimating) return;
+      if (isNearDoor()) {
+        doorAnimating = true;
+        const willOpen = !doorOpen; // куда идём
+        // Пока анимация идёт — хитбокс убираем (можно пройти)
+        doorOpen = true;
+        updateDoorCollider();
+
+        // Открытие внутрь помещения
+        const tL = willOpen ? -DOOR_ANGLE : 0;
+        const tR = willOpen ?  DOOR_ANGLE : 0;
+        const sL = leftLeaf.rotation.y;
+        const sR = rightLeaf.rotation.y;
+        const duration = 0.5;
+        let t = 0;
+
+        function anim() {
+          t += 0.016;
+          const k = Math.min(t / duration, 1);
+          // smoothstep
+          const e = k * k * (3 - 2 * k);
+          leftLeaf.rotation.y  = sL + (tL - sL) * e;
+          rightLeaf.rotation.y = sR + (tR - sR) * e;
+
+          if (k < 1) {
+            requestAnimationFrame(anim);
+          } else {
+            // Жёстко ставим конечные углы — без щели
+            leftLeaf.rotation.y  = tL;
+            rightLeaf.rotation.y = tR;
+            doorOpen = willOpen;
+            doorAnimating = false;
+            updateDoorCollider(); // хитбокс появляется только после полного закрытия
+          }
+        }
+        anim();
+
+        interactHint.textContent = willOpen ? 'Дверь открыта' : 'Дверь закрыта';
+        interactHint.classList.add('visible');
+        setTimeout(() => interactHint.classList.remove('visible'), 900);
+      }
+    }
+
+    // ==================== ПОДСКАЗКИ ====================
+    const startHint = document.getElementById('start-hint');
+    let hintHidden = false;
+    function hideStartHint() {
+      if (hintHidden) return;
+      hintHidden = true;
+      startHint.classList.add('hidden');
+    }
+    setTimeout(hideStartHint, 9000);
+
+    function onResize() {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    }
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
+
+    // ==================== ЦИКЛ ====================
+    const clock = new THREE.Clock();
+    const fpsEl = document.getElementById('fps');
+    let fpsT = 0, frames = 0;
+
+    function updatePlaceMode() {
+      if (!placeState.active) return;
+
+      if (placeState.phase === 'select') {
+        // Подсветка мебели под прицелом
+        const idx = getLookedAtFurniture();
+        if (idx >= 0) {
+          highlightFurniture(furnitureList[idx].mesh);
+          document.getElementById('place-item-name').textContent = furnitureList[idx].name;
+        } else {
+          clearHighlight();
+          document.getElementById('place-item-name').textContent = '—';
+        }
+        return;
+      }
+
+      // phase === 'move'
+      if (!placeState.ghost) return;
+
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const hit = raycaster.ray.intersectPlane(floorPlane, targetPoint);
+      if (!hit) return;
+
+      const item = furnitureList[placeState.currentIndex];
+      placeState.placePos.set(targetPoint.x, 0, targetPoint.z);
+
+      placeState.valid = isPlacementValid(
+        placeState.placePos.x,
+        placeState.placePos.z,
+        item.size,
+        placeState.placeRot,
+        item.mesh
+      );
+
+      placeState.ghost.position.copy(placeState.placePos);
+      placeState.ghost.rotation.y = placeState.placeRot;
+      setGhostMaterial(placeState.valid);
+
+      crosshair.classList.toggle('place-valid', placeState.valid);
+      crosshair.classList.toggle('place-invalid', !placeState.valid);
+    }
+
+    function updatePlayer(dt) {
+      if (pcOpen) return;
+
+      let ix = state.moveX, iz = state.moveZ;
+      if (state.keys['KeyW'] || state.keys['ArrowUp'])    iz -= 1;
+      if (state.keys['KeyS'] || state.keys['ArrowDown'])  iz += 1;
+      if (state.keys['KeyA'] || state.keys['ArrowLeft'])  ix -= 1;
+      if (state.keys['KeyD'] || state.keys['ArrowRight']) ix += 1;
+      const len = Math.hypot(ix, iz);
+      if (len > 1) { ix /= len; iz /= len; }
+
+      const speed = PLAYER.speed * (state.isRunning ? PLAYER.runMul : 1) * (heldBox ? 0.75 : 1);
+      const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
+      const dx = (ix * cos + iz * sin) * speed * dt;
+      const dz = (-ix * sin + iz * cos) * speed * dt;
+
+      let nx = camera.position.x + dx;
+      let nz = camera.position.z + dz;
+      nx = Math.max(worldBounds.minX, Math.min(worldBounds.maxX, nx));
+      nz = Math.max(worldBounds.minZ, Math.min(worldBounds.maxZ, nz));
+
+      // Коллизии со стенами + мебелью + коробками (не с той что в руках)
+      const furnCols = furnitureList.map(f => f.collider);
+      const boxCols = deliveryBoxes
+        .filter(b => b !== heldBox && b.count > 0)
+        .map(getBoxCollider);
+      const res = resolveCircle(nx, nz, PLAYER.radius, furnCols.concat(boxCols));
+      camera.position.x = res.x;
+      camera.position.z = res.z;
+      camera.position.y = PLAYER.height;
+
+      // Толкание коробок телом
+      for (const b of deliveryBoxes) {
+        if (b === heldBox || b.count <= 0) continue;
+        const col = getBoxCollider(b);
+        const px = camera.position.x, pz = camera.position.z;
+        const nearestX = Math.max(col.minX, Math.min(px, col.maxX));
+        const nearestZ = Math.max(col.minZ, Math.min(pz, col.maxZ));
+        let ox = px - nearestX;
+        let oz = pz - nearestZ;
+        const dist = Math.hypot(ox, oz);
+        if (dist < PLAYER.radius && dist > 0.001) {
+          // толкаем коробку от игрока
+          const push = (PLAYER.radius - dist) + 0.02;
+          const nx2 = ox / dist, nz2 = oz / dist;
+          b.vx -= nx2 * BOX_PUSH;
+          b.vz -= nz2 * BOX_PUSH;
+          // чуть отодвигаем игрока
+          camera.position.x += nx2 * push * 0.5;
+          camera.position.z += nz2 * push * 0.5;
+        }
+      }
+
+      // Физика коробок (скольжение + трение)
+      for (const b of deliveryBoxes) {
+        if (b === heldBox) continue;
+        if (Math.abs(b.vx) < 0.01 && Math.abs(b.vz) < 0.01) {
+          b.vx = 0; b.vz = 0;
+          continue;
+        }
+        b.mesh.position.x += b.vx * dt;
+        b.mesh.position.z += b.vz * dt;
+        // границы мира
+        b.mesh.position.x = Math.max(worldBounds.minX + b.halfW, Math.min(worldBounds.maxX - b.halfW, b.mesh.position.x));
+        b.mesh.position.z = Math.max(worldBounds.minZ + b.halfD, Math.min(worldBounds.maxZ - b.halfD, b.mesh.position.z));
+        // трение
+        const fr = Math.max(0, 1 - BOX_FRICTION * dt);
+        b.vx *= fr;
+        b.vz *= fr;
+        // столкновение коробок со стенами (static colliders)
+        for (const c of colliders) {
+          const bc = getBoxCollider(b);
+          if (bc.maxX > c.minX && bc.minX < c.maxX && bc.maxZ > c.minZ && bc.minZ < c.maxZ) {
+            // выталкивание по меньшей оси
+            const overlapX = Math.min(bc.maxX - c.minX, c.maxX - bc.minX);
+            const overlapZ = Math.min(bc.maxZ - c.minZ, c.maxZ - bc.minZ);
+            if (overlapX < overlapZ) {
+              if (b.mesh.position.x < (c.minX + c.maxX) / 2) b.mesh.position.x -= overlapX;
+              else b.mesh.position.x += overlapX;
+              b.vx *= -0.3;
+            } else {
+              if (b.mesh.position.z < (c.minZ + c.maxZ) / 2) b.mesh.position.z -= overlapZ;
+              else b.mesh.position.z += overlapZ;
+              b.vz *= -0.3;
+            }
+          }
+        }
+      }
+
+      updateHeldBoxVisual();
+
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = state.yaw;
+      camera.rotation.x = state.pitch;
+
+      // Подсказки
+      if (!placeState.active && !doorAnimating && !pcOpen) {
+        if (heldBox) {
+          const slot = getLookedAtShelfSlot();
+          if (slot) {
+            interactHint.textContent = `E — выставить (${heldBox.product.name} ×${heldBox.count})`;
+          } else {
+            interactHint.textContent = `E — поставить коробку (×${heldBox.count})`;
+          }
+          interactHint.classList.add('visible');
+        } else if (getNearestBox(1.7)) {
+          const b = getNearestBox(1.7);
+          interactHint.textContent = `E — взять (${b.product.name} ×${b.count})`;
+          interactHint.classList.add('visible');
+        } else if (isNearComputer()) {
+          interactHint.textContent = 'E — компьютер';
+          interactHint.classList.add('visible');
+        } else if (isNearDoor()) {
+          interactHint.textContent = doorOpen ? 'E — закрыть дверь' : 'E — открыть дверь';
+          interactHint.classList.add('visible');
+        } else {
+          interactHint.classList.remove('visible');
+        }
+      }
+
+      if (placeState.active) {
+        if (placeState.phase === 'move' && placeState.currentIndex >= 0) {
+          infoEl.textContent = 'Перемещение · ' + furnitureList[placeState.currentIndex].name;
+        } else {
+          infoEl.textContent = 'Выбор мебели · наведи и E';
+        }
+      } else {
+        infoEl.textContent = camera.position.z > halfD + 1.2 ? 'Улица • Город' : 'Коморка • Low-poly';
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      updatePlayer(dt);
+      updatePlaceMode();
+      updatePedestrians(dt);
+
+      frames++;
+      fpsT += dt;
+      if (fpsT >= 0.5) {
+        fpsEl.textContent = Math.round(frames / fpsT) + ' FPS';
+        frames = 0; fpsT = 0;
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+    onResize();
+  </script>
+</body>
+</html>
