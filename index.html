@@ -183,6 +183,12 @@
       padding: 12px;  
       min-height: 200px;  
       max-height: 55vh;  
+      -webkit-overflow-scrolling: touch;  
+      overscroll-behavior: contain;  
+    }  
+    /* ФИКС СКРОЛЛА: перекрываем touch-action: none с * */  
+    #pc-content, #pc-content * {  
+      touch-action: pan-y;  
     }  
     .pc-section-title {  
       font-size: 13px;  
@@ -268,13 +274,12 @@
         <div style="margin-top:8px;font-size:12px;opacity:0.9" id="place-hint-text">P — отмена</div>  
       </div>  
   
-      <!-- Интерфейс компьютера -->  
       <div id="pc-overlay">  
         <div id="pc-window">  
           <div id="pc-titlebar">  
             <div>  
               <div style="font-weight:700;font-size:15px">Компьютер магазина</div>  
-              <div class="money" id="pc-money">$500</div>  
+              <div class="money" id="pc-money">$50</div>  
             </div>  
             <button id="pc-close" type="button">✕</button>  
           </div>  
@@ -325,14 +330,12 @@
   <script type="module">  
     import * as THREE from 'three';  
   
-    // ==================== НАСТРОЙКИ ====================  
     const ROOM = { w: 6, d: 6, h: 2.8 };  
     const WALL_T = 0.18;  
     const PLAYER = { height: 1.65, radius: 0.28, speed: 2.8, runMul: 1.85, lookSpeed: 0.0024 };  
     const halfW = ROOM.w / 2, halfD = ROOM.d / 2;  
     const doorW = 1.5, doorH = 2.15;  
   
-    // ==================== ТЕКСТУРЫ ====================  
     function makeNoiseTex(base, size = 256, strength = 26) {  
       const c = document.createElement('canvas');  
       c.width = c.height = size;  
@@ -398,7 +401,6 @@
     const texB2 = makePanelTex('#7a8a7a');  
     const texB3 = makePanelTex('#8a7a72');  
   
-    // ==================== СЦЕНА ====================  
     const container = document.getElementById('game-container');  
     const scene = new THREE.Scene();  
     scene.background = new THREE.Color(0x87a0b8);  
@@ -422,7 +424,6 @@
     roomLight.position.set(0, 2.4, 0);  
     scene.add(roomLight);  
   
-    // ==================== МАТЕРИАЛЫ ====================  
     const matFloor = new THREE.MeshLambertMaterial({ map: texFloor });  
     const matCeil  = new THREE.MeshLambertMaterial({ map: texCeil });  
     const matWallIn  = new THREE.MeshLambertMaterial({ map: texWallIn });  
@@ -446,19 +447,11 @@
     const matGhostOk = new THREE.MeshLambertMaterial({ color: 0x44ff66, transparent: true, opacity: 0.45 });  
     const matGhostBad = new THREE.MeshLambertMaterial({ color: 0xff4444, transparent: true, opacity: 0.45 });  
   
-    // ==================== КОЛЛАЙДЕРЫ ====================  
     const colliders = [];  
     const furnitureList = [];  
   
     function addStaticCollider(minX, maxX, minZ, maxZ) {  
       colliders.push({ minX, maxX, minZ, maxZ });  
-    }  
-  
-    function circleVsAABB(px, pz, r, c) {  
-      const cx = Math.max(c.minX, Math.min(px, c.maxX));  
-      const cz = Math.max(c.minZ, Math.min(pz, c.maxZ));  
-      const dx = px - cx, dz = pz - cz;  
-      return dx * dx + dz * dz < r * r;  
     }  
   
     function resolveCircle(px, pz, r, extraColliders = []) {  
@@ -486,9 +479,7 @@
       return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;  
     }  
   
-    // ==================== КОМОРКА ====================  
     const roomGroup = new THREE.Group();  
-  
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), matFloor);  
     floor.rotation.x = -Math.PI / 2;  
     roomGroup.add(floor);  
@@ -509,17 +500,14 @@
   
     roomGroup.add(thickWall(ROOM.w + WALL_T * 2, ROOM.h, WALL_T, 0, ROOM.h / 2, -halfD - WALL_T / 2));  
     addStaticCollider(-halfW - WALL_T, halfW + WALL_T, -halfD - WALL_T, -halfD);  
-  
     roomGroup.add(thickWall(WALL_T, ROOM.h, ROOM.d + WALL_T * 2, -halfW - WALL_T / 2, ROOM.h / 2, 0));  
     addStaticCollider(-halfW - WALL_T, -halfW, -halfD - WALL_T, halfD + WALL_T);  
-  
     roomGroup.add(thickWall(WALL_T, ROOM.h, ROOM.d + WALL_T * 2, halfW + WALL_T / 2, ROOM.h / 2, 0));  
     addStaticCollider(halfW, halfW + WALL_T, -halfD - WALL_T, halfD + WALL_T);  
   
     const sideW = (ROOM.w - doorW) / 2;  
     roomGroup.add(thickWall(sideW, ROOM.h, WALL_T, -halfW + sideW / 2, ROOM.h / 2, halfD + WALL_T / 2));  
     addStaticCollider(-halfW, -doorW / 2, halfD, halfD + WALL_T);  
-  
     roomGroup.add(thickWall(sideW, ROOM.h, WALL_T, halfW - sideW / 2, ROOM.h / 2, halfD + WALL_T / 2));  
     addStaticCollider(doorW / 2, halfW, halfD, halfD + WALL_T);  
   
@@ -541,7 +529,6 @@
     }  
     scene.add(roomGroup);  
   
-    // ==================== ДВЕРЬ ====================  
     const doorGroup = new THREE.Group();  
     doorGroup.position.set(0, 0, halfD);  
   
@@ -556,25 +543,20 @@
     function makeLeaf(side) {  
       const g = new THREE.Group();  
       const cx = -side * (leafW / 2);  
-  
       const lowerH = 0.85;  
       const lower = new THREE.Mesh(new THREE.BoxGeometry(leafW, lowerH, 0.05), matDoorWood);  
       lower.position.set(cx, lowerH / 2 + 0.02, 0);  
       g.add(lower);  
-  
       const midBar = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.02, 0.08, 0.06), matDoorWood);  
       midBar.position.set(cx, lowerH + 0.04, 0.01);  
       g.add(midBar);  
-  
       const glassH = doorH - lowerH - 0.22;  
       const glass = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.12, glassH, 0.02), matGlass);  
       glass.position.set(cx, lowerH + 0.08 + glassH / 2, 0.02);  
       g.add(glass);  
-  
       const topRail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.07, 0.055), matDoorWood);  
       topRail.position.set(cx, doorH - 0.06, 0.01);  
       g.add(topRail);  
-  
       const sideRailGeo = new THREE.BoxGeometry(0.06, glassH + 0.05, 0.055);  
       const railOuter = new THREE.Mesh(sideRailGeo, matDoorWood);  
       railOuter.position.set(cx + side * (leafW / 2 - 0.03), lowerH + 0.08 + glassH / 2, 0.01);  
@@ -582,7 +564,6 @@
       const railInner = new THREE.Mesh(sideRailGeo, matDoorWood);  
       railInner.position.set(cx - side * (leafW / 2 - 0.03), lowerH + 0.08 + glassH / 2, 0.01);  
       g.add(railInner);  
-  
       const hx = cx - side * (leafW * 0.28);  
       const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.18, 0.05), matHandle);  
       handle.position.set(hx, 1.0, 0.06);  
@@ -593,7 +574,6 @@
       const hBase2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.03), matHandle);  
       hBase2.position.set(hx, 0.92, 0.04);  
       g.add(hBase2);  
-  
       g.position.set(side * doorW / 2, 0, WALL_T / 2);  
       return g;  
     }  
@@ -624,7 +604,6 @@
     }  
     updateDoorCollider();  
   
-    // ==================== УЛИЦА ====================  
     const city = new THREE.Group();  
     city.add(new THREE.Mesh(new THREE.PlaneGeometry(16, 4.5), matSidewalk).rotateX(-Math.PI / 2).translateY(0.01).translateZ(halfD + 2.4));  
     city.add(new THREE.Mesh(new THREE.PlaneGeometry(32, 12), matStreet).rotateX(-Math.PI / 2).translateZ(halfD + 10.5));  
@@ -651,7 +630,6 @@
     city.add(makeBuilding(7, 12, 4, 5.5, halfD + 26, matB2));  
     scene.add(city);  
   
-    // ==================== ПРОХОЖИЕ ====================  
     const pedestrians = [];  
     const PED_COLORS = [0x3a5f8a, 0x8a3a3a, 0x3a8a5a, 0x6a5a3a, 0x5a3a6a, 0x2a2a2a, 0xc4a070, 0x4a6a8a];  
     const PED_MAX = 10;  
@@ -662,16 +640,10 @@
       const g = new THREE.Group();  
       const bodyColor = PED_COLORS[Math.floor(Math.random() * PED_COLORS.length)];  
       const skinColor = 0xe0b090;  
-      const torso = new THREE.Mesh(  
-        new THREE.BoxGeometry(0.35, 0.5, 0.22),  
-        new THREE.MeshLambertMaterial({ color: bodyColor })  
-      );  
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.22), new THREE.MeshLambertMaterial({ color: bodyColor }));  
       torso.position.y = 1.05;  
       g.add(torso);  
-      const head = new THREE.Mesh(  
-        new THREE.BoxGeometry(0.22, 0.22, 0.22),  
-        new THREE.MeshLambertMaterial({ color: skinColor })  
-      );  
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshLambertMaterial({ color: skinColor }));  
       head.position.y = 1.42;  
       g.add(head);  
       const legMat = new THREE.MeshLambertMaterial({ color: 0x2a2a35 });  
@@ -688,7 +660,6 @@
       const armR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), armMat);  
       armR.position.set(0.24, 1.05, 0);  
       g.add(armR);  
-  
       g.userData.legL = legL;  
       g.userData.legR = legR;  
       g.userData.phase = Math.random() * Math.PI * 2;  
@@ -707,13 +678,7 @@
       ped.position.set(x, 0, zBase);  
       ped.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;  
       scene.add(ped);  
-      pedestrians.push({  
-        mesh: ped,  
-        speed,  
-        dir,  
-        zBase,  
-        life: 18 + Math.random() * 20  
-      });  
+      pedestrians.push({ mesh: ped, speed, dir, zBase, life: 18 + Math.random() * 20 });  
     }  
   
     for (let i = 0; i < 5; i++) {  
@@ -747,43 +712,61 @@
   
     const worldBounds = { minX: -14, maxX: 14, minZ: -halfD - 0.5, maxZ: halfD + 28 };  
   
-    // ==================== ПОКУПАТЕЛИ (CUSTOMERS) ====================  
+    // ==================== ПОКУПАТЕЛИ ====================  
     const customers = [];  
     const CUSTOMER_SPAWN_INTERVAL = 8;  
     const CUSTOMER_MAX = 3;  
     let customerSpawnTimer = 5;  
     let customerArrivalCounter = 0;  
   
-    const COUNTER_POSITIONS = [  
-      { x: 2.4, z: 2.0 },  
-      { x: 1.85, z: 2.0 },  
-      { x: 1.3, z: 2.0 },  
-    ];  
-    const SHELF_APPROACH = { x: -1.0, z: 1.2 };  
     const DOOR_OUTSIDE = { x: 0, z: halfD + 1.2 };  
     const DOOR_INSIDE  = { x: 0, z: halfD - 0.7 };  
-  
     const CUST_BODY_COLORS = [0x3a5f8a, 0x8a3a3a, 0x3a8a5a, 0x6a5a3a, 0x5a3a6a, 0xc4a070, 0x4a6a8a];  
+  
+    // Динамические позиции очереди к кассе — зависят от текущей позиции и поворота кассы  
+    function getCounterPositions() {  
+      const cash = furnitureList.find(f => f.name === 'Касса');  
+      if (!cash) return [{ x: 2.0, z: 2.0 }];  
+      const yaw = cash.mesh.rotation.y;  
+      // Локальная ось -Z (сторона покупателя) в мировых координатах  
+      const dirX = -Math.sin(yaw);  
+      const dirZ = -Math.cos(yaw);  
+      // Локальная ось +X (вбок вдоль прилавка)  
+      const perpX = Math.cos(yaw);  
+      const perpZ = -Math.sin(yaw);  
+      const baseDist = 0.75;  
+      const spacing = 0.6;  
+      const baseX = cash.mesh.position.x + dirX * baseDist;  
+      const baseZ = cash.mesh.position.z + dirZ * baseDist;  
+      return [  
+        { x: baseX, z: baseZ },  
+        { x: baseX + perpX * spacing, z: baseZ + perpZ * spacing },  
+        { x: baseX + perpX * spacing * 2, z: baseZ + perpZ * spacing * 2 },  
+      ];  
+    }  
+  
+    // Динамическая точка подхода к стеллажу  
+    function getShelfApproach() {  
+      const shelf = furnitureList.find(f => f.name === 'Стеллаж');  
+      if (!shelf) return { x: -0.8, z: 1.2 };  
+      const yaw = shelf.mesh.rotation.y;  
+      // Локальная ось +Z (передняя сторона полки)  
+      const fx = Math.sin(yaw);  
+      const fz = Math.cos(yaw);  
+      const dist = 1.0;  
+      return { x: shelf.mesh.position.x + fx * dist, z: shelf.mesh.position.z + fz * dist };  
+    }  
   
     function createCustomerMesh() {  
       const g = new THREE.Group();  
       const bodyColor = CUST_BODY_COLORS[Math.floor(Math.random() * CUST_BODY_COLORS.length)];  
       const skinColor = 0xe0b090;  
-  
-      const torso = new THREE.Mesh(  
-        new THREE.BoxGeometry(0.36, 0.52, 0.24),  
-        new THREE.MeshLambertMaterial({ color: bodyColor })  
-      );  
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.24), new THREE.MeshLambertMaterial({ color: bodyColor }));  
       torso.position.y = 1.05;  
       g.add(torso);  
-  
-      const head = new THREE.Mesh(  
-        new THREE.BoxGeometry(0.22, 0.22, 0.22),  
-        new THREE.MeshLambertMaterial({ color: skinColor })  
-      );  
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshLambertMaterial({ color: skinColor }));  
       head.position.y = 1.42;  
       g.add(head);  
-  
       const legMat = new THREE.MeshLambertMaterial({ color: 0x2a2a35 });  
       const legL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.12), legMat);  
       legL.position.set(-0.09, 0.28, 0);  
@@ -791,7 +774,6 @@
       const legR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.12), legMat);  
       legR.position.set(0.09, 0.28, 0);  
       g.add(legR);  
-  
       const armMat = new THREE.MeshLambertMaterial({ color: bodyColor });  
       const armL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), armMat);  
       armL.position.set(-0.25, 1.05, 0);  
@@ -799,14 +781,9 @@
       const armR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), armMat);  
       armR.position.set(0.25, 1.05, 0);  
       g.add(armR);  
-  
-      const basket = new THREE.Mesh(  
-        new THREE.BoxGeometry(0.22, 0.12, 0.18),  
-        new THREE.MeshLambertMaterial({ color: 0x8a6a3a })  
-      );  
+      const basket = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.18), new THREE.MeshLambertMaterial({ color: 0x8a6a3a }));  
       basket.position.set(0.32, 0.68, 0.08);  
       g.add(basket);  
-  
       g.userData.legL = legL;  
       g.userData.legR = legR;  
       return g;  
@@ -824,16 +801,13 @@
       const stocked = findStockedSlot();  
       if (!stocked) return;  
       if (customers.length >= CUSTOMER_MAX) return;  
-  
       const mesh = createCustomerMesh();  
       const fromLeft = Math.random() < 0.5;  
       const spawnX = fromLeft ? -8 - Math.random() * 2 : 8 + Math.random() * 2;  
       const spawnZ = halfD + 2.4 + (Math.random() - 0.5) * 1.2;  
       mesh.position.set(spawnX, 0, spawnZ);  
       scene.add(mesh);  
-  
       const qty = Math.min(stocked.slot.count, 1 + Math.floor(Math.random() * 3));  
-  
       customers.push({  
         mesh,  
         state: 'to_door_outside',  
@@ -874,14 +848,13 @@
     }  
   
     function reassignQueueSlots() {  
+      const positions = getCounterPositions();  
       const queued = customers  
         .filter(c => c.state === 'to_counter' || c.state === 'queueing' || c.state === 'paying')  
         .sort((a, b) => (a.queueArrival || 0) - (b.queueArrival || 0));  
       queued.forEach((c, idx) => {  
-        if (c.queueSlot !== idx) {  
-          c.queueSlot = idx;  
-          c.target = { ...COUNTER_POSITIONS[Math.min(idx, COUNTER_POSITIONS.length - 1)] };  
-        }  
+        c.queueSlot = idx;  
+        c.target = { ...positions[Math.min(idx, positions.length - 1)] };  
       });  
     }  
   
@@ -908,8 +881,9 @@
       refreshShelfSlotVisual(shelf, slot, slot.level, slot.cell, localY);  
   
       c.wantedQty = take;  
-      const unitPrice = Math.round((c.wantedProduct.price * 2 / c.wantedProduct.units) * 100) / 100;  
-      c.totalPrice = Math.round(unitPrice * take * 100) / 100;  
+      // Продажная цена = 2× закупочной, округляем до целых центов, потом до целого  
+      const unitPrice = (c.wantedProduct.price * 2) / c.wantedProduct.units;  
+      c.totalPrice = Math.round(unitPrice * take);  
     }  
   
     function updateCustomer(c, dt) {  
@@ -926,13 +900,11 @@
         const res = resolveCustomerCircle(nx, nz, 0.24);  
         mesh.position.x = res.x;  
         mesh.position.z = res.z;  
-  
         const targetYaw = Math.atan2(dx, dz);  
         let dYaw = targetYaw - mesh.rotation.y;  
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;  
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;  
         mesh.rotation.y += dYaw * Math.min(dt * 8, 1);  
-  
         c.walkPhase += dt * 9;  
         mesh.userData.legL.rotation.x = Math.sin(c.walkPhase) * 0.5;  
         mesh.userData.legR.rotation.x = -Math.sin(c.walkPhase) * 0.5;  
@@ -952,7 +924,7 @@
         case 'entering':  
           if (dist < 0.35) {  
             c.state = 'to_shelf';  
-            c.target = { ...SHELF_APPROACH };  
+            c.target = getShelfApproach();  
           }  
           break;  
         case 'to_shelf':  
@@ -1041,8 +1013,8 @@
     function serveCustomer() {  
       const c = getFirstQueueCustomer();  
       if (!c) return false;  
-      const earn = c.totalPrice || 0;  
-      playerMoney += earn;  
+      const earn = Math.round(c.totalPrice || 0);  
+      playerMoney = Math.round((playerMoney + earn) * 100) / 100;  
       updateMoneyUI();  
       showPcToast(`Продано: ${c.wantedProduct?.name || '—'} ×${c.wantedQty} · +$${earn}`);  
       c.state = 'paying';  
@@ -1068,7 +1040,6 @@
       const light = new THREE.PointLight(0xfff0d0, 0.55, 5);  
       light.position.y = 1.4;  
       g.add(light);  
-  
       g.userData.size = { w: 0.5, d: 0.5, h: 1.6 };  
       return g;  
     }  
@@ -1091,52 +1062,40 @@
       const drawer = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.4), matMetal);  
       drawer.position.set(0, 0.75, 0.05);  
       g.add(drawer);  
-  
       g.userData.size = { w: 0.95, d: 0.6, h: 1.4 };  
       return g;  
     }  
   
     function createShelf() {  
       const g = new THREE.Group();  
-      const width = 1.9;  
-      const depth = 0.55;  
-      const height = 2.2;  
-      const levels = 5;  
-      const shelfThick = 0.045;  
-      const postSize = 0.055;  
-  
+      const width = 1.9, depth = 0.55, height = 2.2, levels = 5;  
+      const shelfThick = 0.045, postSize = 0.055;  
       const postGeo = new THREE.BoxGeometry(postSize, height, postSize);  
-      const positions = [  
+      [  
         [-width/2 + postSize/2, height/2, -depth/2 + postSize/2],  
         [ width/2 - postSize/2, height/2, -depth/2 + postSize/2],  
         [-width/2 + postSize/2, height/2,  depth/2 - postSize/2],  
         [ width/2 - postSize/2, height/2,  depth/2 - postSize/2],  
-      ];  
-      positions.forEach(p => {  
+      ].forEach(p => {  
         const post = new THREE.Mesh(postGeo, matMetal);  
         post.position.set(...p);  
         g.add(post);  
       });  
-  
       const shelfGeo = new THREE.BoxGeometry(width - 0.02, shelfThick, depth - 0.02);  
       const dividerGeo = new THREE.BoxGeometry(0.03, 0.22, depth - 0.06);  
       const slotHeight = (height - 0.15) / levels;  
-  
       for (let i = 0; i < levels; i++) {  
         const y = 0.12 + i * slotHeight + shelfThick / 2;  
         const shelf = new THREE.Mesh(shelfGeo, matShelf);  
         shelf.position.y = y;  
         g.add(shelf);  
-  
         const div = new THREE.Mesh(dividerGeo, matWood);  
         div.position.set(0, y + 0.12, 0);  
         g.add(div);  
       }  
-  
       const top = new THREE.Mesh(new THREE.BoxGeometry(width, 0.03, depth), matShelf);  
       top.position.y = height - 0.02;  
       g.add(top);  
-  
       g.userData.size = { w: width, d: depth, h: height };  
       g.userData.slots = [];  
       for (let i = 0; i < levels; i++) {  
@@ -1148,7 +1107,6 @@
   
     function createComputer() {  
       const g = new THREE.Group();  
-  
       const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.6), matWood);  
       deskTop.position.y = 0.75;  
       g.add(deskTop);  
@@ -1158,17 +1116,12 @@
         leg.position.set(lx, 0.375, lz);  
         g.add(leg);  
       });  
-  
       const tower = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.4), matPlastic);  
       tower.position.set(-0.38, 0.75 + 0.21, -0.05);  
       g.add(tower);  
-      const led = new THREE.Mesh(  
-        new THREE.BoxGeometry(0.03, 0.03, 0.01),  
-        new THREE.MeshLambertMaterial({ color: 0x33ff66, emissive: 0x22aa44, emissiveIntensity: 0.5 })  
-      );  
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.01), new THREE.MeshLambertMaterial({ color: 0x33ff66, emissive: 0x22aa44, emissiveIntensity: 0.5 }));  
       led.position.set(-0.38, 0.9, 0.16);  
       g.add(led);  
-  
       const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.12), matMetal);  
       monStand.position.set(0.1, 0.75 + 0.09, -0.05);  
       g.add(monStand);  
@@ -1178,21 +1131,15 @@
       const monFrame = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.38, 0.04), matPlastic);  
       monFrame.position.set(0.1, 1.12, -0.05);  
       g.add(monFrame);  
-      const screen = new THREE.Mesh(  
-        new THREE.BoxGeometry(0.48, 0.32, 0.02),  
-        new THREE.MeshLambertMaterial({ color: 0x1a4a7a, emissive: 0x0a2040, emissiveIntensity: 0.4 })  
-      );  
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.32, 0.02), new THREE.MeshLambertMaterial({ color: 0x1a4a7a, emissive: 0x0a2040, emissiveIntensity: 0.4 }));  
       screen.position.set(0.1, 1.12, -0.02);  
       g.add(screen);  
-  
       const kb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.15), matPlastic);  
       kb.position.set(0.12, 0.78, 0.18);  
       g.add(kb);  
-  
       const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.1), matPlastic);  
       mouse.position.set(0.42, 0.78, 0.18);  
       g.add(mouse);  
-  
       g.userData.size = { w: 1.15, d: 0.65, h: 1.35 };  
       return g;  
     }  
@@ -1201,26 +1148,12 @@
       mesh.position.set(x, 0, z);  
       mesh.rotation.y = rotY;  
       scene.add(mesh);  
-  
       const s = mesh.userData.size;  
-      const halfSW = s.w / 2, halfSD = s.d / 2;  
-      const col = {  
-        minX: x - halfSW - 0.02,  
-        maxX: x + halfSW + 0.02,  
-        minZ: z - halfSD - 0.02,  
-        maxZ: z + halfSD + 0.02,  
-        mesh,  
-        name  
-      };  
+      const col = { mesh, name };  
       updateFurnitureCollider(col);  
-  
-      furnitureList.push({  
-        mesh,  
-        name,  
-        collider: col,  
-        size: s  
-      });  
-      return furnitureList[furnitureList.length - 1];  
+      const entry = { mesh, name, collider: col, size: s };  
+      furnitureList.push(entry);  
+      return entry;  
     }  
   
     function updateFurnitureCollider(col) {  
@@ -1244,14 +1177,8 @@
   
     // ==================== РЕЖИМ РАССТАНОВКИ ====================  
     const placeState = {  
-      active: false,  
-      phase: 'select',  
-      currentIndex: -1,  
-      ghost: null,  
-      valid: false,  
-      placePos: new THREE.Vector3(),  
-      placeRot: 0,  
-      highlighted: null  
+      active: false, phase: 'select', currentIndex: -1, ghost: null,  
+      valid: false, placePos: new THREE.Vector3(), placeRot: 0, highlighted: null  
     };  
   
     const raycaster = new THREE.Raycaster();  
@@ -1263,32 +1190,19 @@
       const sin = Math.abs(Math.sin(rotY));  
       const hw = (size.w * cos + size.d * sin) / 2 + 0.04;  
       const hd = (size.w * sin + size.d * cos) / 2 + 0.04;  
-  
-      const box = {  
-        minX: x - hw,  
-        maxX: x + hw,  
-        minZ: z - hd,  
-        maxZ: z + hd  
-      };  
-  
-      for (const c of colliders) {  
-        if (aabbOverlap(box, c)) return false;  
-      }  
+      const box = { minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd };  
+      for (const c of colliders) if (aabbOverlap(box, c)) return false;  
       for (const f of furnitureList) {  
         if (f.mesh === skipMesh) continue;  
         if (aabbOverlap(box, f.collider)) return false;  
       }  
       const playerBox = {  
-        minX: camera.position.x - PLAYER.radius - 0.15,  
-        maxX: camera.position.x + PLAYER.radius + 0.15,  
-        minZ: camera.position.z - PLAYER.radius - 0.15,  
-        maxZ: camera.position.z + PLAYER.radius + 0.15  
+        minX: camera.position.x - PLAYER.radius - 0.15, maxX: camera.position.x + PLAYER.radius + 0.15,  
+        minZ: camera.position.z - PLAYER.radius - 0.15, maxZ: camera.position.z + PLAYER.radius + 0.15  
       };  
       if (aabbOverlap(box, playerBox)) return false;  
-  
       if (x < -halfW + 0.3 || x > halfW - 0.3) return false;  
       if (z < -halfD + 0.3 || z > halfD + 3.5) return false;  
-  
       return true;  
     }  
   
@@ -1297,14 +1211,10 @@
       sourceMesh.visible = true;  
       const ghost = sourceMesh.clone(true);  
       sourceMesh.visible = wasVisible;  
-  
       ghost.visible = true;  
       ghost.traverse(obj => {  
         obj.visible = true;  
-        if (obj.isLight) {  
-          obj.visible = false;  
-          return;  
-        }  
+        if (obj.isLight) { obj.visible = false; return; }  
         if (obj.isMesh) {  
           obj.material = matGhostOk.clone();  
           obj.material.transparent = true;  
@@ -1319,9 +1229,7 @@
     function setGhostMaterial(valid) {  
       if (!placeState.ghost) return;  
       const mat = valid ? matGhostOk : matGhostBad;  
-      placeState.ghost.traverse(obj => {  
-        if (obj.isMesh) obj.material = mat;  
-      });  
+      placeState.ghost.traverse(obj => { if (obj.isMesh) obj.material = mat; });  
     }  
   
     function clearHighlight() {  
@@ -1355,12 +1263,8 @@
       placeState.active = true;  
       placeState.phase = 'select';  
       placeState.currentIndex = -1;  
-      if (placeState.ghost) {  
-        scene.remove(placeState.ghost);  
-        placeState.ghost = null;  
-      }  
+      if (placeState.ghost) { scene.remove(placeState.ghost); placeState.ghost = null; }  
       clearHighlight();  
-  
       document.getElementById('place-panel').classList.add('visible');  
       document.getElementById('place-mode-title').textContent = 'Наведи на мебель и нажми E';  
       document.getElementById('place-item-name').textContent = '—';  
@@ -1378,13 +1282,9 @@
         furnitureList[placeState.currentIndex].mesh.visible = true;  
       }  
       placeState.currentIndex = -1;  
-      if (placeState.ghost) {  
-        scene.remove(placeState.ghost);  
-        placeState.ghost = null;  
-      }  
+      if (placeState.ghost) { scene.remove(placeState.ghost); placeState.ghost = null; }  
       clearHighlight();  
       furnitureList.forEach(f => { f.mesh.visible = true; });  
-  
       document.getElementById('place-panel').classList.remove('visible');  
       document.getElementById('btn-place').classList.remove('active');  
       document.getElementById('crosshair').classList.remove('place-mode', 'place-valid', 'place-invalid');  
@@ -1394,18 +1294,14 @@
       placeState.phase = 'move';  
       placeState.currentIndex = index;  
       clearHighlight();  
-  
       const item = furnitureList[index];  
-  
       if (placeState.ghost) scene.remove(placeState.ghost);  
       placeState.ghost = createGhost(item.mesh);  
       placeState.placeRot = item.mesh.rotation.y;  
       placeState.placePos.copy(item.mesh.position);  
       placeState.ghost.position.copy(placeState.placePos);  
       placeState.ghost.rotation.y = placeState.placeRot;  
-  
       item.mesh.visible = false;  
-  
       document.getElementById('place-mode-title').textContent = 'Перемещение';  
       document.getElementById('place-item-name').textContent = item.name;  
       document.getElementById('rot-controls').style.display = 'flex';  
@@ -1414,22 +1310,15 @@
   
     function tryPlaceFurniture() {  
       if (!placeState.active || placeState.phase !== 'move' || !placeState.valid) return;  
-  
       const item = furnitureList[placeState.currentIndex];  
       item.mesh.position.copy(placeState.placePos);  
       item.mesh.rotation.y = placeState.placeRot;  
       item.mesh.visible = true;  
       updateFurnitureCollider(item.collider);  
-  
-      if (placeState.ghost) {  
-        scene.remove(placeState.ghost);  
-        placeState.ghost = null;  
-      }  
-  
+      if (placeState.ghost) { scene.remove(placeState.ghost); placeState.ghost = null; }  
       interactHint.textContent = item.name + ' установлена';  
       interactHint.classList.add('visible');  
       setTimeout(() => interactHint.classList.remove('visible'), 900);  
-  
       placeState.phase = 'select';  
       placeState.currentIndex = -1;  
       document.getElementById('place-mode-title').textContent = 'Наведи на мебель и нажми E';  
@@ -1457,38 +1346,74 @@
       return -1;  
     }  
   
-    // ==================== ЭКОНОМИКА И КОМПЬЮТЕР ====================  
-    let playerMoney = 500;  
+    // ==================== ЭКОНОМИКА ====================  
+    // ФИКС #1: старт $50  
+    let playerMoney = 50;  
   
     const PRODUCTS = [  
-      { id: 'chokipik', name: 'Хлопья Chokipik', brand: 'Chokipik', units: 12, shelfCap: 12, price: 28, icon: '🥣', color: '#c45c26' },  
-      { id: 'bread', name: "Хлеб Ron's", brand: "Ron's", units: 12, shelfCap: 12, price: 22, icon: '🍞', color: '#d4a574' },  
-      { id: 'flour', name: 'Мука Kraftung', brand: 'Kraftung', units: 8, shelfCap: 8, price: 18, icon: '🌾', color: '#e8d5a3' },  
-      { id: 'oil', name: 'Масло Lespieds', brand: 'Lespieds', units: 12, shelfCap: 12, price: 26, icon: '🫒', color: '#c8b35a' },  
-      { id: 'pasta', name: 'Паста Panzati', brand: 'Panzati', units: 8, shelfCap: 8, price: 20, icon: '🍝', color: '#e8c87a' },  
-      { id: 'sugar', name: 'Сахарная пудра Susu', brand: 'Susu', units: 12, shelfCap: 12, price: 16, icon: '🧂', color: '#f0f0f0' },  
+      { id: 'chokipik', name: 'Хлопья Chokipik', brand: 'Chokipik', units: 12, shelfCap: 12, price: 28, icon: '🥣', color: '#c45c26', shape: 'box-tall' },  
+      { id: 'bread', name: "Хлеб Ron's", brand: "Ron's", units: 12, shelfCap: 12, price: 22, icon: '🍞', color: '#d4a574', shape: 'box-wide' },  
+      { id: 'flour', name: 'Мука Kraftung', brand: 'Kraftung', units: 8, shelfCap: 8, price: 18, icon: '🌾', color: '#e8d5a3', shape: 'bag-tall' },  
+      { id: 'oil', name: 'Масло Lespieds', brand: 'Lespieds', units: 12, shelfCap: 12, price: 26, icon: '🫒', color: '#c8b35a', shape: 'bottle' },  
+      { id: 'pasta', name: 'Паста Panzati', brand: 'Panzati', units: 8, shelfCap: 8, price: 20, icon: '🍝', color: '#e8c87a', shape: 'box-tall' },  
+      { id: 'sugar', name: 'Сахарная пудра Susu', brand: 'Susu', units: 12, shelfCap: 12, price: 16, icon: '🧂', color: '#f0f0f0', shape: 'bag-small' },  
     ];  
+  
+    // Размеры товара на полке — зависят от типа  
+    function getProductShapeSize(product) {  
+      switch (product.shape) {  
+        case 'box-tall':  return { w: 0.10, h: 0.16, d: 0.08 };  
+        case 'box-wide':  return { w: 0.14, h: 0.10, d: 0.09 };  
+        case 'bag-tall':  return { w: 0.11, h: 0.17, d: 0.07 };  
+        case 'bottle':    return { w: 0.07, h: 0.18, d: 0.07 };  
+        case 'bag-small': return { w: 0.10, h: 0.12, d: 0.08 };  
+        default:          return { w: 0.11, h: 0.14, d: 0.09 };  
+      }  
+    }  
+  
+    // ФИКС #3: уникальные текстуры на каждую коробку товара  
+    const productTextureCache = {};  
+    function getProductBoxTexture(product) {  
+      if (productTextureCache[product.id]) return productTextureCache[product.id];  
+      const c = document.createElement('canvas');  
+      c.width = c.height = 128;  
+      const ctx = c.getContext('2d');  
+      ctx.fillStyle = product.color || '#888888';  
+      ctx.fillRect(0, 0, 128, 128);  
+      // Тёмная рамка  
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';  
+      ctx.lineWidth = 8;  
+      ctx.strokeRect(4, 4, 120, 120);  
+      // Белая полоса с брендом снизу  
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';  
+      ctx.fillRect(0, 92, 128, 36);  
+      ctx.fillStyle = '#1a1a1a';  
+      ctx.font = 'bold 15px sans-serif';  
+      ctx.textAlign = 'center';  
+      ctx.textBaseline = 'middle';  
+      const label = (product.brand || product.name).slice(0, 12);  
+      ctx.fillText(label, 64, 110);  
+      // Эмодзи сверху  
+      ctx.font = '52px serif';  
+      ctx.textAlign = 'center';  
+      ctx.textBaseline = 'middle';  
+      ctx.fillText(product.icon || '📦', 64, 52);  
+      const tex = new THREE.CanvasTexture(c);  
+      tex.colorSpace = THREE.SRGBColorSpace;  
+      productTextureCache[product.id] = tex;  
+      return tex;  
+    }  
   
     const deliveryBoxes = [];  
     const matBox = new THREE.MeshLambertMaterial({ color: 0xc4a574 });  
     const matBoxTape = new THREE.MeshLambertMaterial({ color: 0xb8860b });  
-    const matBoxLabel = new THREE.MeshLambertMaterial({ color: 0xf5f0e0 });  
-    const BOX_HALF_W = 0.28;  
-    const BOX_HALF_D = 0.23;  
-    const BOX_PUSH = 2.6;  
-    const BOX_FRICTION = 4.5;  
+    const BOX_HALF_W = 0.28, BOX_HALF_D = 0.23, BOX_PUSH = 2.6, BOX_FRICTION = 4.5;  
   
     const DROP_SPOTS = [];  
-    for (let row = 0; row < 3; row++) {  
-      for (let col = 0; col < 4; col++) {  
-        DROP_SPOTS.push({  
-          x: -1.8 + col * 1.15,  
-          z: halfD + 1.2 + row * 0.85  
-        });  
-      }  
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {  
+      DROP_SPOTS.push({ x: -1.8 + col * 1.15, z: halfD + 1.2 + row * 0.85 });  
     }  
     let nextDropIndex = 0;  
-  
     let heldBox = null;  
   
     function makeCountTexture(count) {  
@@ -1520,13 +1445,9 @@
       label.position.set(0.05, 0.22, 0.23);  
       label.name = 'countLabel';  
       g.add(label);  
-      const marker = new THREE.Mesh(  
-        new THREE.BoxGeometry(0.12, 0.12, 0.01),  
-        new THREE.MeshLambertMaterial({ color: product.color || 0x888888 })  
-      );  
+      const marker = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.01), new THREE.MeshLambertMaterial({ color: product.color || 0x888888 }));  
       marker.position.set(-0.14, 0.22, 0.235);  
       g.add(marker);  
-  
       g.userData.productId = product.id;  
       g.userData.product = product;  
       g.userData.isDeliveryBox = true;  
@@ -1546,23 +1467,14 @@
       nextDropIndex++;  
       const jx = (Math.random() - 0.5) * 0.15;  
       const jz = (Math.random() - 0.5) * 0.15;  
-  
       const box = createDeliveryBox(product);  
       box.position.set(spot.x + jx, 0, spot.z + jz);  
       box.rotation.y = (Math.random() - 0.5) * 0.4;  
       scene.add(box);  
-  
-      const entry = {  
-        mesh: box,  
-        product,  
-        productId: product.id,  
-        count: product.units,  
-        vx: 0,  
-        vz: 0,  
-        halfW: BOX_HALF_W,  
-        halfD: BOX_HALF_D  
-      };  
-      deliveryBoxes.push(entry);  
+      deliveryBoxes.push({  
+        mesh: box, product, productId: product.id, count: product.units,  
+        vx: 0, vz: 0, halfW: BOX_HALF_W, halfD: BOX_HALF_D  
+      });  
       showPcToast(`Доставлено: ${product.name} (×${product.units})`);  
     }  
   
@@ -1605,8 +1517,7 @@
       if (!heldBox) return;  
       const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);  
       heldBox.mesh.position.set(  
-        camera.position.x + forward.x * 0.9,  
-        0,  
+        camera.position.x + forward.x * 0.9, 0,  
         camera.position.z + forward.z * 0.9  
       );  
       heldBox.mesh.rotation.set(0, state.yaw, 0);  
@@ -1644,7 +1555,6 @@
         if (found) { shelfItem = f; break; }  
       }  
       if (!shelfItem) return null;  
-  
       const local = shelfItem.mesh.worldToLocal(hit.point.clone());  
       const size = shelfItem.mesh.userData.size;  
       const levels = 5;  
@@ -1652,11 +1562,9 @@
       let level = Math.floor((local.y - 0.08) / slotH);  
       level = Math.max(0, Math.min(levels - 1, level));  
       const cell = local.x < 0 ? 0 : 1;  
-  
       const slotIndex = level * 2 + cell;  
       const slot = shelfItem.mesh.userData.slots[slotIndex];  
       if (!slot) return null;  
-  
       return { shelfItem, slot, level, cell, localY: 0.12 + level * slotH + 0.08 };  
     }  
   
@@ -1664,22 +1572,18 @@
       if (!heldBox || heldBox.count <= 0) return false;  
       const target = getLookedAtShelfSlot();  
       if (!target) return false;  
-  
       const { shelfItem, slot, level, cell, localY } = target;  
       const product = heldBox.product;  
       const maxPer = product.shelfCap || product.units || 12;  
-  
       if (slot.productId && slot.productId !== product.id) {  
         showPcToast('Ячейка занята другим товаром');  
         return true;  
       }  
-  
       const space = maxPer - (slot.count || 0);  
       if (space <= 0) {  
         showPcToast('Ячейка полная');  
         return true;  
       }  
-  
       const put = Math.min(space, heldBox.count);  
       slot.productId = product.id;  
       slot.product = product;  
@@ -1687,11 +1591,8 @@
       slot.occupied = true;  
       heldBox.count -= put;  
       updateBoxCountLabel(heldBox);  
-  
       refreshShelfSlotVisual(shelfItem, slot, level, cell, localY);  
-  
       showPcToast(`Выставлено ${put} шт. (в коробке ${heldBox.count})`);  
-  
       if (heldBox.count <= 0) {  
         scene.remove(heldBox.mesh);  
         const idx = deliveryBoxes.indexOf(heldBox);  
@@ -1702,28 +1603,38 @@
       return true;  
     }  
   
+    // ФИКС #3: разные текстуры товаров на полке + разные размеры  
     function refreshShelfSlotVisual(shelfItem, slot, level, cell, localY) {  
       if (slot.visuals) {  
-        slot.visuals.forEach(m => shelfItem.mesh.remove(m));  
+        slot.visuals.forEach(m => {  
+          shelfItem.mesh.remove(m);  
+          m.geometry.dispose();  
+          const mats = Array.isArray(m.material) ? m.material : [m.material];  
+          mats.forEach(mat => mat.dispose());  
+        });  
       }  
       slot.visuals = [];  
       if (!slot.count || !slot.product) return;  
-  
       const size = shelfItem.mesh.userData.size;  
       const baseX = (cell === 0 ? -1 : 1) * (size.w / 4);  
       const product = slot.product;  
+      const dims = getProductShapeSize(product);  
+      const tex = getProductBoxTexture(product);  
+      const sideColor = new THREE.Color(product.color || '#888888');  
       const show = Math.min(slot.count, 12);  
       const cols = 4;  
       for (let i = 0; i < show; i++) {  
-        const item = new THREE.Mesh(  
-          new THREE.BoxGeometry(0.11, 0.14, 0.09),  
-          new THREE.MeshLambertMaterial({ color: product.color || 0xaaaaaa })  
-        );  
+        const sideMat = new THREE.MeshLambertMaterial({ color: sideColor });  
+        const frontMat = new THREE.MeshLambertMaterial({ map: tex });  
+        // Порядок граней: +x, -x, +y, -y, +z, -z  
+        const mats = [sideMat, sideMat, sideMat, sideMat, frontMat, sideMat];  
+        const geo = new THREE.BoxGeometry(dims.w, dims.h, dims.d);  
+        const item = new THREE.Mesh(geo, mats);  
         const row = Math.floor(i / cols);  
         const colI = i % cols;  
         item.position.set(  
-          baseX + (colI - 1.5) * 0.13,  
-          localY + 0.07 + row * 0.11,  
+          baseX + (colI - 1.5) * (dims.w + 0.02),  
+          localY + dims.h / 2 + 0.01 + row * (dims.h + 0.01),  
           0.02  
         );  
         shelfItem.mesh.add(item);  
@@ -1738,8 +1649,14 @@
     let pcOpen = false;  
     let pcTab = 'order';  
   
+    // ФИКС #5: убираем .999999999 — округляем до 2 знаков, если целое — без копеек  
+    function formatMoney(n) {  
+      const rounded = Math.round(n * 100) / 100;  
+      return Number.isInteger(rounded) ? rounded.toString() : rounded.toFixed(2);  
+    }  
+  
     function updateMoneyUI() {  
-      pcMoneyEl.textContent = '$' + playerMoney;  
+      pcMoneyEl.textContent = '$' + formatMoney(playerMoney);  
     }  
   
     function showPcToast(msg) {  
@@ -1769,7 +1686,7 @@
           const id = btn.getAttribute('data-id');  
           const prod = PRODUCTS.find(x => x.id === id);  
           if (!prod || playerMoney < prod.price) return;  
-          playerMoney -= prod.price;  
+          playerMoney = Math.round((playerMoney - prod.price) * 100) / 100;  
           updateMoneyUI();  
           showPcToast(`Куплено: ${prod.name} (−$${prod.price})`);  
           scheduleDelivery(prod);  
@@ -1779,31 +1696,13 @@
     }  
   
     function renderMgmtTab() {  
-      pcContent.innerHTML = `  
-        <div class="pc-placeholder">  
-          👷 Менеджмент<br><br>  
-          Здесь можно будет нанимать<br>  
-          кассиров, кладовщиков и других сотрудников.<br><br>  
-          <span style="opacity:0.7">Скоро</span>  
-        </div>`;  
+      pcContent.innerHTML = `<div class="pc-placeholder">👷 Менеджмент<br><br>Здесь можно будет нанимать<br>кассиров, кладовщиков и других сотрудников.<br><br><span style="opacity:0.7">Скоро</span></div>`;  
     }  
-  
     function renderBankTab() {  
-      pcContent.innerHTML = `  
-        <div class="pc-placeholder">  
-          🏦 Банк<br><br>  
-          Кредиты, депозиты и финансовая статистика.<br><br>  
-          <span style="opacity:0.7">Скоро</span>  
-        </div>`;  
+      pcContent.innerHTML = `<div class="pc-placeholder">🏦 Банк<br><br>Кредиты, депозиты и финансовая статистика.<br><br><span style="opacity:0.7">Скоро</span></div>`;  
     }  
-  
     function renderFurnitureTab() {  
-      pcContent.innerHTML = `  
-        <div class="pc-placeholder">  
-          🪑 Мебель<br><br>  
-          Заказ полок, холодильников, касс и декора.<br><br>  
-          <span style="opacity:0.7">Скоро</span>  
-        </div>`;  
+      pcContent.innerHTML = `<div class="pc-placeholder">🪑 Мебель<br><br>Заказ полок, холодильников, касс и декора.<br><br><span style="opacity:0.7">Скоро</span></div>`;  
     }  
   
     function renderPcTab() {  
@@ -1820,16 +1719,13 @@
       renderPcTab();  
       hideStartHint();  
     }  
-  
     function closeComputer() {  
       pcOpen = false;  
       pcOverlay.classList.remove('open');  
     }  
   
     document.getElementById('pc-close').addEventListener('click', closeComputer);  
-    pcOverlay.addEventListener('click', e => {  
-      if (e.target === pcOverlay) closeComputer();  
-    });  
+    pcOverlay.addEventListener('click', e => { if (e.target === pcOverlay) closeComputer(); });  
     document.querySelectorAll('.pc-tab').forEach(tab => {  
       tab.addEventListener('click', () => {  
         document.querySelectorAll('.pc-tab').forEach(t => t.classList.remove('active'));  
@@ -1856,17 +1752,11 @@
     }  
   
     // ==================== УПРАВЛЕНИЕ ====================  
-    const state = {  
-      moveX: 0, moveZ: 0, yaw: 0, pitch: 0,  
-      isRunning: false, keys: {}  
-    };  
+    const state = { moveX: 0, moveZ: 0, yaw: 0, pitch: 0, isRunning: false, keys: {} };  
   
     window.addEventListener('keydown', e => {  
       state.keys[e.code] = true;  
-      if (e.code === 'Escape' && pcOpen) {  
-        closeComputer();  
-        return;  
-      }  
+      if (e.code === 'Escape' && pcOpen) { closeComputer(); return; }  
       if (pcOpen) return;  
       if (e.code === 'KeyR') state.isRunning = true;  
       if (e.code === 'KeyE') tryInteract();  
@@ -1913,19 +1803,13 @@
       joyActive = true; joyId = t.identifier;  
       updateJoy(t.clientX, t.clientY);  
     }, { passive: true });  
-  
     window.addEventListener('touchmove', e => {  
       if (joyActive) {  
-        for (const t of e.changedTouches) {  
-          if (t.identifier === joyId) updateJoy(t.clientX, t.clientY);  
-        }  
+        for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t.clientX, t.clientY);  
       }  
     }, { passive: true });  
-  
     window.addEventListener('touchend', e => {  
-      for (const t of e.changedTouches) {  
-        if (t.identifier === joyId) resetJoy();  
-      }  
+      for (const t of e.changedTouches) if (t.identifier === joyId) resetJoy();  
     });  
     window.addEventListener('touchcancel', resetJoy);  
   
@@ -1956,10 +1840,8 @@
     renderer.domElement.addEventListener('touchstart', e => {  
       for (const t of e.changedTouches) {  
         if (t.clientX > innerWidth * 0.42) {  
-          lookActive = true;  
-          lookId = t.identifier;  
-          lastLX = t.clientX;  
-          lastLY = t.clientY;  
+          lookActive = true; lookId = t.identifier;  
+          lastLX = t.clientX; lastLY = t.clientY;  
           hideStartHint();  
           break;  
         }  
@@ -1972,18 +1854,12 @@
           state.yaw   -= (t.clientX - lastLX) * PLAYER.lookSpeed * 1.6;  
           state.pitch -= (t.clientY - lastLY) * PLAYER.lookSpeed * 1.6;  
           state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch));  
-          lastLX = t.clientX;  
-          lastLY = t.clientY;  
+          lastLX = t.clientX; lastLY = t.clientY;  
         }  
       }  
     }, { passive: true });  
     window.addEventListener('touchend', e => {  
-      for (const t of e.changedTouches) {  
-        if (t.identifier === lookId) {  
-          lookActive = false;  
-          lookId = null;  
-        }  
-      }  
+      for (const t of e.changedTouches) if (t.identifier === lookId) { lookActive = false; lookId = null; }  
     });  
   
     let pointerLocked = false;  
@@ -2001,7 +1877,7 @@
       state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch));  
     });  
   
-    // ==================== АНИМАЦИЯ ДВЕРИ ====================  
+    // ==================== ДВЕРЬ ====================  
     function animateDoor(willOpen) {  
       if (doorAnimating) return;  
       doorAnimating = true;  
@@ -2021,10 +1897,9 @@
         const e = k * k * (3 - 2 * k);  
         leftLeaf.rotation.y  = sL + (tL - sL) * e;  
         rightLeaf.rotation.y = sR + (tR - sR) * e;  
-        if (k < 1) {  
-          requestAnimationFrame(step);  
-        } else {  
-          leftLeaf.rotation.y  = tL;  
+        if (k < 1) requestAnimationFrame(step);  
+        else {  
+          leftLeaf.rotation.y = tL;  
           rightLeaf.rotation.y = tR;  
           doorOpen = willOpen;  
           doorAnimating = false;  
@@ -2054,51 +1929,29 @@
   
     function tryInteract() {  
       if (pcOpen) return;  
-  
       if (placeState.active) {  
         if (placeState.phase === 'select') {  
           const idx = getLookedAtFurniture();  
-          if (idx >= 0) {  
-            pickFurnitureForMove(idx);  
-          } else {  
+          if (idx >= 0) pickFurnitureForMove(idx);  
+          else {  
             interactHint.textContent = 'Наведи прицел на мебель';  
             interactHint.classList.add('visible');  
             setTimeout(() => interactHint.classList.remove('visible'), 900);  
           }  
-        } else {  
-          tryPlaceFurniture();  
-        }  
+        } else tryPlaceFurniture();  
         return;  
       }  
-  
-      // Касса — обслужить первого в очереди  
-      if (isNearCounter() && getFirstQueueCustomer()) {  
-        serveCustomer();  
-        return;  
-      }  
-  
+      if (isNearCounter() && getFirstQueueCustomer()) { serveCustomer(); return; }  
       if (heldBox) {  
         if (stockToShelf()) return;  
         dropHeldBox();  
         showPcToast('Коробка поставлена');  
         return;  
       }  
-  
       const nearBox = getNearestBox(1.7);  
-      if (nearBox) {  
-        pickupBox(nearBox);  
-        return;  
-      }  
-  
-      if (isNearComputer() && getLookedAtComputer()) {  
-        openComputer();  
-        return;  
-      }  
-      if (isNearComputer()) {  
-        openComputer();  
-        return;  
-      }  
-  
+      if (nearBox) { pickupBox(nearBox); return; }  
+      if (isNearComputer() && getLookedAtComputer()) { openComputer(); return; }  
+      if (isNearComputer()) { openComputer(); return; }  
       if (doorAnimating) return;  
       if (isNearDoor()) {  
         const willOpen = !doorOpen;  
@@ -2109,7 +1962,6 @@
       }  
     }  
   
-    // ==================== ПОДСКАЗКИ ====================  
     const startHint = document.getElementById('start-hint');  
     let hintHidden = false;  
     function hideStartHint() {  
@@ -2128,16 +1980,11 @@
     window.addEventListener('orientationchange', () => setTimeout(onResize, 120));  
   
     // ==================== ВРЕМЯ ====================  
-    const GAME_OPEN_MIN = 8 * 60;  
-    const GAME_CLOSE_MIN = 21 * 60;  
+    const GAME_OPEN_MIN = 8 * 60, GAME_CLOSE_MIN = 21 * 60;  
     const GAME_DAY_MINUTES = GAME_CLOSE_MIN - GAME_OPEN_MIN;  
     const REAL_DAY_SECONDS = 7 * 60;  
     const GAME_MIN_PER_REAL_SEC = GAME_DAY_MINUTES / REAL_DAY_SECONDS;  
-  
-    let gameDay = 1;  
-    let gameMinutes = GAME_OPEN_MIN;  
-    let storeOpen = true;  
-  
+    let gameDay = 1, gameMinutes = GAME_OPEN_MIN, storeOpen = true;  
     const clockEl = document.getElementById('clock');  
   
     function formatGameTime(totalMin) {  
@@ -2148,9 +1995,7 @@
   
     function updateGameTime(dt) {  
       if (!storeOpen) return;  
-  
       gameMinutes += dt * GAME_MIN_PER_REAL_SEC;  
-  
       if (gameMinutes >= GAME_CLOSE_MIN) {  
         gameMinutes = GAME_CLOSE_MIN;  
         storeOpen = false;  
@@ -2166,9 +2011,7 @@
         }, 4000);  
         return;  
       }  
-  
-      const status = storeOpen ? 'Открыто' : 'Закрыто';  
-      clockEl.textContent = `День ${gameDay} · ${formatGameTime(gameMinutes)} · ${status}`;  
+      clockEl.textContent = `День ${gameDay} · ${formatGameTime(gameMinutes)} · Открыто`;  
     }  
   
     // ==================== ЦИКЛ ====================  
@@ -2178,7 +2021,6 @@
   
     function updatePlaceMode() {  
       if (!placeState.active) return;  
-  
       if (placeState.phase === 'select') {  
         const idx = getLookedAtFurniture();  
         if (idx >= 0) {  
@@ -2190,35 +2032,25 @@
         }  
         return;  
       }  
-  
       if (!placeState.ghost) return;  
-  
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);  
       const hit = raycaster.ray.intersectPlane(floorPlane, targetPoint);  
       if (!hit) return;  
-  
       const item = furnitureList[placeState.currentIndex];  
       placeState.placePos.set(targetPoint.x, 0, targetPoint.z);  
-  
       placeState.valid = isPlacementValid(  
-        placeState.placePos.x,  
-        placeState.placePos.z,  
-        item.size,  
-        placeState.placeRot,  
-        item.mesh  
+        placeState.placePos.x, placeState.placePos.z,  
+        item.size, placeState.placeRot, item.mesh  
       );  
-  
       placeState.ghost.position.copy(placeState.placePos);  
       placeState.ghost.rotation.y = placeState.placeRot;  
       setGhostMaterial(placeState.valid);  
-  
       crosshair.classList.toggle('place-valid', placeState.valid);  
       crosshair.classList.toggle('place-invalid', !placeState.valid);  
     }  
   
     function updatePlayer(dt) {  
       if (pcOpen) return;  
-  
       let ix = state.moveX, iz = state.moveZ;  
       if (state.keys['KeyW'] || state.keys['ArrowUp'])    iz -= 1;  
       if (state.keys['KeyS'] || state.keys['ArrowDown'])  iz += 1;  
@@ -2231,16 +2063,13 @@
       const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);  
       const dx = (ix * cos + iz * sin) * speed * dt;  
       const dz = (-ix * sin + iz * cos) * speed * dt;  
-  
       let nx = camera.position.x + dx;  
       let nz = camera.position.z + dz;  
       nx = Math.max(worldBounds.minX, Math.min(worldBounds.maxX, nx));  
       nz = Math.max(worldBounds.minZ, Math.min(worldBounds.maxZ, nz));  
   
       const furnCols = furnitureList.map(f => f.collider);  
-      const boxCols = deliveryBoxes  
-        .filter(b => b !== heldBox && b.count > 0)  
-        .map(getBoxCollider);  
+      const boxCols = deliveryBoxes.filter(b => b !== heldBox && b.count > 0).map(getBoxCollider);  
       const res = resolveCircle(nx, nz, PLAYER.radius, furnCols.concat(boxCols));  
       camera.position.x = res.x;  
       camera.position.z = res.z;  
@@ -2252,12 +2081,11 @@
         const px = camera.position.x, pz = camera.position.z;  
         const nearestX = Math.max(col.minX, Math.min(px, col.maxX));  
         const nearestZ = Math.max(col.minZ, Math.min(pz, col.maxZ));  
-        let ox = px - nearestX;  
-        let oz = pz - nearestZ;  
-        const dist = Math.hypot(ox, oz);  
-        if (dist < PLAYER.radius && dist > 0.001) {  
-          const push = (PLAYER.radius - dist) + 0.02;  
-          const nx2 = ox / dist, nz2 = oz / dist;  
+        let ox = px - nearestX, oz = pz - nearestZ;  
+        const d = Math.hypot(ox, oz);  
+        if (d < PLAYER.radius && d > 0.001) {  
+          const push = (PLAYER.radius - d) + 0.02;  
+          const nx2 = ox / d, nz2 = oz / d;  
           b.vx -= nx2 * BOX_PUSH;  
           b.vz -= nz2 * BOX_PUSH;  
           camera.position.x += nx2 * push * 0.5;  
@@ -2267,17 +2095,13 @@
   
       for (const b of deliveryBoxes) {  
         if (b === heldBox) continue;  
-        if (Math.abs(b.vx) < 0.01 && Math.abs(b.vz) < 0.01) {  
-          b.vx = 0; b.vz = 0;  
-          continue;  
-        }  
+        if (Math.abs(b.vx) < 0.01 && Math.abs(b.vz) < 0.01) { b.vx = 0; b.vz = 0; continue; }  
         b.mesh.position.x += b.vx * dt;  
         b.mesh.position.z += b.vz * dt;  
         b.mesh.position.x = Math.max(worldBounds.minX + b.halfW, Math.min(worldBounds.maxX - b.halfW, b.mesh.position.x));  
         b.mesh.position.z = Math.max(worldBounds.minZ + b.halfD, Math.min(worldBounds.maxZ - b.halfD, b.mesh.position.z));  
         const fr = Math.max(0, 1 - BOX_FRICTION * dt);  
-        b.vx *= fr;  
-        b.vz *= fr;  
+        b.vx *= fr; b.vz *= fr;  
         for (const c of colliders) {  
           const bc = getBoxCollider(b);  
           if (bc.maxX > c.minX && bc.minX < c.maxX && bc.maxZ > c.minZ && bc.minZ < c.maxZ) {  
@@ -2297,7 +2121,6 @@
       }  
   
       updateHeldBoxVisual();  
-  
       camera.rotation.order = 'YXZ';  
       camera.rotation.y = state.yaw;  
       camera.rotation.x = state.pitch;  
@@ -2305,11 +2128,8 @@
       if (!placeState.active && !doorAnimating && !pcOpen) {  
         if (heldBox) {  
           const slot = getLookedAtShelfSlot();  
-          if (slot) {  
-            interactHint.textContent = `E — выставить (${heldBox.product.name} ×${heldBox.count})`;  
-          } else {  
-            interactHint.textContent = `E — поставить коробку (×${heldBox.count})`;  
-          }  
+          if (slot) interactHint.textContent = `E — выставить (${heldBox.product.name} ×${heldBox.count})`;  
+          else interactHint.textContent = `E — поставить коробку (×${heldBox.count})`;  
           interactHint.classList.add('visible');  
         } else if (isNearCounter() && getFirstQueueCustomer()) {  
           const qc = getFirstQueueCustomer();  
@@ -2349,7 +2169,6 @@
       updatePedestrians(dt);  
       updateCustomers(dt);  
       updateGameTime(dt);  
-  
       frames++;  
       fpsT += dt;  
       if (fpsT >= 0.5) {  
